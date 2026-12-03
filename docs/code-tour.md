@@ -16,7 +16,7 @@ unless a link says otherwise.
 | [`crates/daemon`](../crates/daemon)               | The phone binary: listener, session, outbox, delete/metadata actions.                   | [`listener.rs`](../crates/daemon/src/listener.rs), [`session/`](../crates/daemon/src/session), [`outbox/`](../crates/daemon/src/outbox), [`actions/`](../crates/daemon/src/actions)                             |
 | [`crates/host-core`](../crates/host-core)         | Everything the desktop does, with no Tauri: tree index, client, actions.                | [`app/`](../crates/host-core/src/app), [`apps/`](../crates/host-core/src/apps), [`client/`](../crates/host-core/src/client), [`tree/`](../crates/host-core/src/tree), [`focus/`](../crates/host-core/src/focus) |
 | [`crates/sim`](../crates/sim)                     | Dev only: simulated filesystem, G1–G3 checker, `FakeDaemon`.                            | [`simfs/`](../crates/sim/src/simfs), [`fake_daemon.rs`](../crates/sim/src/fake_daemon.rs), [`checker/`](../crates/sim/src/checker), [`tests/properties.rs`](../crates/sim/tests/properties.rs)                  |
-| [`crates/bench`](../crates/bench)                 | Benchmark, fixture and end-to-end runner against a real device.                         | [`main.rs`](../crates/bench/src/main.rs) (usage), [`bench.rs`](../crates/bench/src/bench.rs), [`e2e.rs`](../crates/bench/src/e2e.rs), [`fixture.rs`](../crates/bench/src/fixture.rs)                            |
+| [`crates/bench`](../crates/bench)                 | Scan timing, fixture and end-to-end runner against a real device.                       | [`main.rs`](../crates/bench/src/main.rs) (usage), [`time/`](../crates/bench/src/time), [`e2e/`](../crates/bench/src/e2e), [`fixture/`](../crates/bench/src/fixture)                            |
 | [`src-tauri`](../src-tauri)                       | Thin Tauri shell: each GUI command declared once, event forwarding, TS bindings export. | [`src/commands.rs`](../src-tauri/src/commands.rs), [`src/lib.rs`](../src-tauri/src/lib.rs) (`specta_builder`, `forward`), [`tauri.conf.json`](../src-tauri/tauri.conf.json)                                     |
 | [`src/`](../src)                                  | The React GUI.                                                                          | [`api/index.ts`](../src/api/index.ts), [`hooks/`](../src/hooks), [`components/`](../src/components), [`lib/`](../src/lib)                                                                                       |
 | [`scripts/`](../scripts)                          | Node helpers: fetch adb, cross-compile the daemon.                                      | [`setup-bins.mjs`](../scripts/setup-bins.mjs), [`build-daemon.mjs`](../scripts/build-daemon.mjs)                                                                                                                |
@@ -210,9 +210,9 @@ message, a daemon handler) holds for delete and for starting a scan.
   the focus rule and its floor in
   [`focus.rs`](../crates/engine/src/sched/focus.rs), the choice of task in
   [`pick.rs`](../crates/engine/src/sched/pick.rs), with unit tests in
-  `tests.rs`. The host sends only `ScanOpts { workers, mode }`
+  `tests.rs`. The host sends only `ScanOpts { workers }`
   ([`wire/messages/options.rs`](../crates/wire/src/messages/options.rs)).
-  Check with the sim tests and the bench.
+  Check with the sim tests, then time it on a phone with `socketsweep-bench time`.
 - **Change what a folder listing contains.**
   [`engine/aggregate/`](../crates/engine/src/aggregate), then `tree/ingest` on
   the host.
@@ -290,10 +290,10 @@ caps public items per Rust file (10; its allowlist names the type catalogues
 that are exempt). A file over a limit is split by idea.
 
 Against a real phone or emulator (build the daemon first; the options are
-listed at the top of [`bench/main.rs`](../crates/bench/src/main.rs)):
+listed at the top of [`main.rs`](../crates/bench/src/main.rs)):
 
 ```bash
-cargo run --release -p socketsweep-bench -- run --serial <serial> --runs 10   # focus vs plain benchmark
+cargo run --release -p socketsweep-bench -- time --serial <serial> --runs 3     # time full scans (add --open <path> --at <ms> for a click)
 cargo run --release -p socketsweep-bench -- fixture --seed 1                  # push the seeded test tree
 cargo run --release -p socketsweep-bench -- e2e --seed 1                      # connect, scan, focus, delete, copy
 ```
