@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use socketsweep_host_core::daemon::{Daemon, DEFAULT_ROOT};
+use socketsweep_host_core::daemon::{Daemon, DEFAULT_ROOT, DEVICE_LOG};
 use socketsweep_host_core::{DaemonBinaries, LaunchOptions};
 use socketsweep_transport::Transport;
 use socketsweep_transport_adb::AdbTransport;
@@ -75,6 +75,38 @@ pub fn binaries(daemon: Option<PathBuf>) -> DaemonBinaries {
             x86_64: find_daemon("daemon-x86_64"),
             helper: None,
         },
+    }
+}
+
+/// Bytes of the daemon's log quoted by [`post_mortem`], from its end.
+const LOG_TAIL_BYTES: usize = 4096;
+
+/// What is known after a session failed: whether adb still sees the
+/// device, and if so the end of the daemon's log. A device that went
+/// offline took the connection with it, which says the daemon was not
+/// what failed; a device still online with a log that stops says it was.
+pub fn post_mortem(transport: &dyn Transport, serial: &str) -> String {
+    let state = match transport.devices() {
+        Ok(devices) => match devices.iter().find(|d| d.serial == serial) {
+            Some(d) if d.usable() => None,
+            Some(d) => Some(format!("adb sees {serial} as {:?}", d.state)),
+            None => Some(format!("adb no longer lists {serial}")),
+        },
+        Err(e) => Some(format!("adb could not list devices: {e}")),
+    };
+    if let Some(state) = state {
+        return format!("{state}; the daemon's log ({DEVICE_LOG}) is out of reach");
+    }
+    match transport.shell(serial, &format!("cat {DEVICE_LOG}")) {
+        Ok(out) => {
+            let log = out.stdout_text();
+            let tail = &log.as_bytes()[log.len().saturating_sub(LOG_TAIL_BYTES)..];
+            format!(
+                "{serial} is still online; the end of {DEVICE_LOG}:\n{}",
+                String::from_utf8_lossy(tail).trim_end()
+            )
+        }
+        Err(e) => format!("{serial} is listed, but reading {DEVICE_LOG} failed: {e}"),
     }
 }
 
