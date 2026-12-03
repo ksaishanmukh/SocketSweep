@@ -59,8 +59,9 @@ jobs:
         run: cargo build --release -p socketsweep-bench
 
       # One emulator boot for everything. Each line runs on its own and fails
-      # the step. The end-to-end test pushes the seeded fixture and deletes a
-      # folder of it, so the fixture is pushed again for the timing.
+      # the step. The seeded fixture is pushed once: re-extracting 50,000 files
+      # floods the emulator's media indexing until adb drops the device. The
+      # timing reads it first, then the end-to-end test, which deletes part of it.
       - name: End-to-end test and timing on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -85,9 +86,9 @@ jobs:
             grep -Eq '"pkg":"com.android.settings","label":"[^"]+"' helper.out
             # Icon rendering is still being proven on devices, so this run only reports: whether icons came back, the helper's own errors and its exit code.
             timeout 90 adb shell "CLASSPATH=/data/local/tmp/socketsweep-helper.dex app_process / dev.socketsweep.Helper apps --icons com.android.settings,com.android.chrome 2>&1; echo helper-exit=\$?" | tr -d '\r' | awk '/"icon"/{print substr($0,1,140) "..."; next} !/^\{"pkg"/{print}' | head -60 || true
-            ./target/release/socketsweep-bench e2e --seed 1 || { sh scripts/e2e-post-mortem.sh; false; }
             ./target/release/socketsweep-bench fixture --seed 1 || { sh scripts/e2e-post-mortem.sh; false; }
             ./target/release/socketsweep-bench time --root /sdcard/ssfixture --runs "$BENCH_RUNS" --json socketsweep-bench.json || { sh scripts/e2e-post-mortem.sh; false; }
+            ./target/release/socketsweep-bench e2e --seed 1 --no-push || { sh scripts/e2e-post-mortem.sh; false; }
 
       - name: Upload timing results
         if: always()
