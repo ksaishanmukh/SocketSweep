@@ -1,23 +1,22 @@
-//! `socketsweep-bench`: the command line for the benchmark, the fixture and the end-to-end test.
+//! `socketsweep-bench`: the command line for timing scans, the fixture and the end-to-end test.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use socketsweep_bench::bench::{self, ScriptKind};
-use socketsweep_bench::{device, e2e, fixture, summary};
+use socketsweep_bench::{device, e2e, fixture, time};
 use socketsweep_transport::Transport;
 
 const USAGE: &str = "usage:
-  socketsweep-bench [run] [options]    benchmark focus mode against plain mode
+  socketsweep-bench time [options]     time full scans, optionally with a folder opened mid-scan
       --root <path>        scan root on the phone (default /sdcard)
-      --runs <n>           measured runs per script and mode (default 10)
-      --warmup <n>         unmeasured runs per mode first (default 1)
-      --scripts <abc>      which scripts (default abc)
+      --runs <n>           scans to run (default 3); the first after a reboot is the cold one
       --workers <n>        workers per scan (default: the daemon's)
-      --seed <n>           seed of script (c) (default 1)
-      --json <file>        where to write the results (default socketsweep-bench.json)
+      --open <path> --at <ms>
+                           send a Focus on this folder (absolute, or relative to the root)
+                           this long after the scan starts, and time when its size is final
+      --json <file>        also write the results as JSON
       --timeout <secs>     longest one scan may take (default 600)
   socketsweep-bench fixture [options]  build the seeded fixture and push it
       --seed <n>           (default 1)
@@ -34,7 +33,7 @@ common options:
   --serial <serial>        the device (default: the only one attached)
   --daemon <path>          daemon build for the device's ABI (default: src-tauri/bin)
   --adb <path>             adb used to start a server if none runs
-  --confine <root>         the daemon's --root, for run (default /sdcard)";
+  --confine <root>         the daemon's --root, for time (default /sdcard)";
 
 #[derive(Debug, Default)]
 struct Args {
@@ -45,8 +44,8 @@ struct Args {
     confine: Option<String>,
     root: Option<String>,
     runs: Option<usize>,
-    warmup: Option<usize>,
-    scripts: Option<String>,
+    open: Option<String>,
+    at: Option<u64>,
     workers: Option<u8>,
     seed: Option<u64>,
     json: Option<PathBuf>,
@@ -64,10 +63,7 @@ fn num<T: std::str::FromStr>(flag: &str, v: &str) -> Result<T, String> {
 
 /// `Err("")` asks for the usage text.
 fn parse(argv: Vec<String>) -> Result<Args, String> {
-    let mut a = Args {
-        cmd: "run".into(),
-        ..Args::default()
-    };
+    let mut a = Args::default();
     let mut it = argv.into_iter().peekable();
     if it.peek().is_some_and(|first| !first.starts_with('-')) {
         a.cmd = it.next().unwrap_or_default();
@@ -89,8 +85,8 @@ fn parse(argv: Vec<String>) -> Result<Args, String> {
             "--confine" => a.confine = Some(v),
             "--root" => a.root = Some(v),
             "--runs" => a.runs = Some(num(&flag, &v)?),
-            "--warmup" => a.warmup = Some(num(&flag, &v)?),
-            "--scripts" => a.scripts = Some(v),
+            "--open" => a.open = Some(v),
+            "--at" => a.at = Some(num(&flag, &v)?),
             "--workers" => a.workers = Some(num(&flag, &v)?),
             "--seed" => a.seed = Some(num(&flag, &v)?),
             "--json" => a.json = Some(v.into()),
@@ -112,29 +108,33 @@ fn scratch(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("socketsweep-bench-{}-{name}", std::process::id()))
 }
 
-fn run_bench(a: &Args) -> Result<(), String> {
-    let transport = device::transport(a.adb.clone())?;
-    let serial = device::serial(transport.as_ref(), a.serial.clone())?;
-    let info = transport.device_info(&serial).map_err(|e| e.to_string())?;
-    let mut cfg = bench::Config::default();
+fn open_arg(a: &Args) -> Result<Option<time::Open>, String> {
+    match (&a.open, a.at) {
+        (Some(path), Some(at)) => Ok(Some(time::Open {
+            path: path.as_bytes().to_vec(),
+            at: Duration::from_millis(at),
+        })),
+        (None, None) => Ok(None),
+        _ => Err("--open and --at go together".into()),
+    }
+}
+
+fn run_time(a: &Args) -> Result<(), String> {
+    let mut cfg = time::Config {
+        workers: a.workers,
+        open: open_arg(a)?,
+        ..time::Config::default()
+    };
     if let Some(r) = &a.root {
         cfg.root = r.as_bytes().to_vec();
     }
     cfg.runs = a.runs.unwrap_or(cfg.runs);
-    cfg.warmup = a.warmup.unwrap_or(cfg.warmup);
-    cfg.workers = a.workers;
-    cfg.seed = a.seed.unwrap_or(cfg.seed);
     if let Some(t) = a.timeout {
         cfg.timeout = Duration::from_secs(t);
     }
-    if let Some(s) = &a.scripts {
-        cfg.scripts = s
-            .chars()
-            .map(|c| {
-                ScriptKind::parse(&c.to_string()).ok_or_else(|| format!("unknown script {c:?}"))
-            })
-            .collect::<Result<_, _>>()?;
-    }
+    let transport = device::transport(a.adb.clone())?;
+    let serial = device::serial(transport.as_ref(), a.serial.clone())?;
+    let info = transport.device_info(&serial).map_err(|e| e.to_string())?;
     let daemon = device::start_daemon(
         transport.as_ref(),
         &serial,
@@ -142,21 +142,14 @@ fn run_bench(a: &Args) -> Result<(), String> {
         a.daemon.clone(),
     )?;
     let name = format!("{} ({serial}, API {}, {})", info.model, info.sdk, info.abi);
-    log(&format!(
-        "daemon {} on {name}",
-        daemon.client.welcome().daemon_build
-    ));
-    let report = bench::run(&daemon.client, &name, &cfg, &mut |l| log(l));
+    let report = time::run(&daemon.client, &name, &cfg, &mut |l| println!("{l}"));
     daemon.stop(transport.as_ref());
     let report = report?;
-    println!("{}", summary::table(&report.summary, &report.criteria));
-    let json = a
-        .json
-        .clone()
-        .unwrap_or_else(|| PathBuf::from("socketsweep-bench.json"));
-    let text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
-    std::fs::write(&json, text).map_err(|e| format!("{}: {e}", json.display()))?;
-    log(&format!("wrote {}", json.display()));
+    if let Some(json) = &a.json {
+        let text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+        std::fs::write(json, text).map_err(|e| format!("{}: {e}", json.display()))?;
+        log(&format!("wrote {}", json.display()));
+    }
     Ok(())
 }
 
@@ -231,7 +224,7 @@ fn main() -> ExitCode {
         }
     };
     let r = match args.cmd.as_str() {
-        "run" => run_bench(&args),
+        "time" => run_time(&args),
         "fixture" => run_fixture(&args),
         "e2e" => run_e2e(&args),
         other => Err(format!("unknown command {other:?}\n{USAGE}")),

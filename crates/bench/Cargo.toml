@@ -1,6 +1,6 @@
 [package]
 name = "socketsweep-bench"
-description = "Dev-only: benchmark the v4 engine's focus mode against its plain mode on a real device, and the emulator end-to-end test"
+description = "Dev-only: time full scans and a mid-scan folder open on a real device, the device fixture, and the emulator end-to-end test"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -24,7 +24,6 @@ socketsweep-wire = { workspace = true }
 # The fixture tree is built with the sim crate's seeded generator, so the
 # device fixture, its expected totals and the offline tests agree.
 socketsweep-sim = { workspace = true }
-postcard = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

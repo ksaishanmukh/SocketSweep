@@ -1,6 +1,6 @@
 name: Emulator end-to-end
 
-# Slow (an emulator boot, a 50,000-file fixture, a few dozen scans), so it runs
+# Slow (an emulator boot, a 50,000-file fixture, a few scans), so it runs
 # only on an `e2e-<anything>` tag or by hand from the Actions tab.
 on:
   push:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       runs:
-        description: Measured benchmark runs per script and mode
+        description: Full scans to time
         default: '3'
 
 jobs:
@@ -49,13 +49,13 @@ jobs:
       - name: Build app-info helper
         run: npm run build:helper
 
-      - name: Build the benchmark and end-to-end driver
+      - name: Build the timing and end-to-end driver
         run: cargo build --release -p socketsweep-bench
 
       # One emulator boot for everything. Each line runs on its own and fails
       # the step. The end-to-end test pushes the seeded fixture and deletes a
-      # folder of it, so the fixture is pushed again for the benchmark.
-      - name: End-to-end test and benchmark on the emulator
+      # folder of it, so the fixture is pushed again for the timing.
+      - name: End-to-end test and timing on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -77,9 +77,9 @@ jobs:
             timeout 90 adb shell "CLASSPATH=/data/local/tmp/socketsweep-helper.dex app_process / dev.socketsweep.Helper apps --icons com.android.settings,com.android.chrome 2>&1; echo helper-exit=\$?" | tr -d '\r' | awk '/"icon"/{print substr($0,1,140) "..."; next} !/^\{"pkg"/{print}' | head -60 || true
             ./target/release/socketsweep-bench e2e --seed 1 || { adb shell cat /data/local/tmp/socketsweep.log; false; }
             ./target/release/socketsweep-bench fixture --seed 1
-            ./target/release/socketsweep-bench run --root /sdcard/ssfixture --runs "$BENCH_RUNS" --json socketsweep-bench.json || { adb shell cat /data/local/tmp/socketsweep.log; false; }
+            ./target/release/socketsweep-bench time --root /sdcard/ssfixture --runs "$BENCH_RUNS" --json socketsweep-bench.json || { adb shell cat /data/local/tmp/socketsweep.log; false; }
 
-      - name: Upload benchmark results
+      - name: Upload timing results
         if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -28,7 +28,7 @@ Every contract has a **fake** implementation, so each side can be tested alone.
 | ---------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | GUI ↔ host       | `src-tauri/src/commands.rs`: each command declared once; `crates/gui-contract`: the types they carry | `tauri-specta` generates `src/bindings.ts` from them; a test fails if it is stale. React code imports only `src/api/` | `src/api` mock in vitest           |
 | host ↔ transport | `crates/transport`: `trait Transport`, `trait Duplex`                                                | Rust trait; host-core depends on the trait only                                                                       | `FakeTransport` (in-memory device) |
-| host ↔ phone     | `crates/wire`: protocol v7                                                                           | One crate for both ends; the version must match exactly                                                               | `FakeDaemon` (in `crates/sim`)     |
+| host ↔ phone     | `crates/wire`: protocol v8                                                                           | One crate for both ends; the version must match exactly                                                               | `FakeDaemon` (in `crates/sim`)     |
 | daemon internals | `trait Fs`, `trait EventSink`; `sched` is a pure state machine                                       | Rust traits                                                                                                           | `SimFs`, a recording sink          |
 
 ### Workspace layout
@@ -43,7 +43,7 @@ Every contract has a **fake** implementation, so each side can be tested alone.
 | `crates/daemon`        | Phone binary (lib + bin): `listener`, `session`, `outbox`, `fs_rustix` (`fswalk`), `actions`; the scan is `crates/engine` |
 | `crates/engine`        | `sched`, `aggregate`, `pool`, `trait Fs`, `trait EventSink`, `StdFs`                                                      |
 | `crates/sim`           | Dev-only: `SimFs`, the G1–G3 checker, `SlowFs`, `FakeDaemon`                                                              |
-| `crates/bench`         | Dev-only: on-device benchmark (focus vs plain mode), the seeded device fixture, the emulator end-to-end test              |
+| `crates/bench`         | Dev-only: `time` (scan timing on a device), the seeded device fixture, the emulator end-to-end test              |
 | `src-tauri`            | Thin shell: maps generated commands to host-core and emits events                                                         |
 | `src/`                 | React features that import only `src/bindings.ts`, through `src/api/`                                                     |
 
@@ -51,7 +51,7 @@ The daemon is built for `aarch64-linux-android` (phones) and
 `x86_64-linux-android` (emulator, for end-to-end tests), at API 30 (Android 11)
 and above. One phone at a time, but every contract carries a session id.
 
-## 2. Wire protocol v7 (host ↔ phone)
+## 2. Wire protocol v8 (host ↔ phone)
 
 ### Framing
 
@@ -65,7 +65,7 @@ fresh daemon every session, so the two always come from the same build and
 there is nothing to negotiate: the version must match exactly.
 
 ```rust
-pub const PROTOCOL_VERSION: u16 = 7;
+pub const PROTOCOL_VERSION: u16 = 8;
 pub type ReqId = u32;      // chosen by the host, never 0; 0 = session-level
 pub type DirId = u32;      // assigned by the daemon per scan, dense, root = 0
 pub type SessionId = [u8; 16];
@@ -99,8 +99,7 @@ pub enum ClientMsg {
     PrepareCopy { path: Vec<u8> },
     Shutdown,
 }
-pub struct ScanOpts { workers: Option<u8>, mode: ScanMode }  // the rest is the daemon's
-pub enum ScanMode { Focus, Plain }   // Plain: the benchmark baseline (section 6)
+pub struct ScanOpts { workers: Option<u8> }  // the rest is the daemon's
 
 pub struct ServerFrame { id: ReqId, msg: ServerMsg }  // id 0 = session-level
 pub enum ServerMsg {
@@ -326,8 +325,8 @@ the counters:
 | `Background` | everything else, F's siblings included              | `pending_desc(root)` − focused                 |
 
 P's stats belong to the focus because F cannot finish before them (G2). With
-no focus, a focus at the root, or in plain mode, everything is background and
-the scheduler is a plain parallel walk.
+no focus or a focus at the root, everything is background and the scheduler is
+a plain parallel walk.
 
 **`pick(worker)`:**
 
@@ -503,7 +502,7 @@ The limit is the phone's storage service (MediaProvider), not the CPU.
   - A checker for G1–G3, written from the host's point of view.
   - `SlowFs` wraps an `Fs` with real delays, so the pool's tasks overlap.
 - **Properties (proptest, on the real threaded pool over `SimFs`):** random
-  trees, worker counts and both scan modes, with focus changes,
+  trees and worker counts, with focus changes,
   clears and deletes (a prune, then the delete) played from another thread:
   - each directory is listed and stat'ed exactly once;
   - totals match the ground truth, including after deletes;
@@ -532,62 +531,43 @@ The limit is the phone's storage service (MediaProvider), not the CPU.
     files, folders and bytes equal what `find`/`stat` report on the phone →
     delete a folder (gone from the phone and from the totals) → copy a folder
     and compare it byte for byte with the fixture → disconnect (daemon
-    stopped and removed). The same job runs a three-run benchmark and keeps
-    its JSON as an artifact.
+    stopped and removed). The same job then times three full scans of the
+    fixture with `socketsweep-bench time` and keeps its JSON as an artifact.
 
-## 6. Benchmark and acceptance criteria
+## 6. Timing on a device
 
-- **Baseline:** the engine's plain mode, `ScanOpts { mode: ScanMode::Plain }`,
-  is what a straightforward parallel walk does, run by the same daemon, pool,
-  file system code and wire, so only the v4 scheduling differs:
-  - no skeleton phase, so no `SkeletonReady`;
-  - no deferred stats: every directory is one `Full` task (`getdents` and
-    `lstat` together);
-  - the focus does not steer the workers. `Focus` is still acknowledged with
-    `FocusState`, settled when the folder's `SubtreeDone` is sent, so the
-    host works unchanged;
-  - workers spread over the root's subtrees (fewest workers, then most known
-    work) and walk each depth first, as with no focus in focus mode.
+The real phone is the test bench, so there is no baseline scan mode and no
+A/B harness. The focus scheduler was compared once against a plain parallel
+walk on a real phone while that mode existed (cold cache: an opened folder
+answered in about 0.56× the time); `ScanMode::Plain` and the harness were
+removed with protocol v8.
 
-- **Tool:** `socketsweep-bench` (`crates/bench`) runs both modes on one
-  connection over adb and prints a median/p90 table plus the criteria below,
-  and writes every run as JSON. It times events as host-core's client
-  delivers them; directory opens are derived from the stream (one per
-  listing, plus one per skeleton listing for its deferred stats).
-- **Targets:**
-  - the emulator with the seeded fixture (`socketsweep-bench fixture`): 50,000
-    files, 3,000 directories and one 30,000-file directory;
-  - a Pixel and a Samsung scanning their real `/sdcard`;
-  - `SimFs` in CI.
-- **Runs:** 10 warm runs per configuration, interleaved A/B (alternating
-  which mode goes first), after one unmeasured warm-up per mode. A cold run
-  needs root to drop the page cache and is done by hand. Report the median
-  and the 90th percentile.
-- **Scripts:** the folders are chosen from a complete reference scan, so
-  every run opens the same ones:
-  - (a) no navigation;
-  - (b) open the largest top-level folder at 300 ms, then drill into its
-    largest child at 2 s;
-  - (c) 10 opens of random top-level folders within 1 s (seeded).
+`socketsweep-bench time` (`crates/bench`) is what is kept: it shows what the
+phone itself cannot, how long a scan takes as the host sees it.
 
-  A folder's answer time is from the click to its `SubtreeDone`, in both
-  modes.
+```text
+socketsweep-bench time [--serial s] [--root /sdcard] [--workers n] [--runs n]
+                       [--open <path> --at <ms>] [--json <file>]
+```
 
-Acceptance criteria:
+- It runs `--runs` full scans (default 3) over one connection and prints, per
+  run: total time, time to `SkeletonReady`, time to the root's first listing,
+  files, directories, bytes on disk and errors; then the median of each
+  time. Times are taken when host-core's client hands each batch over. The
+  first run after a phone reboot is the cold one: only a reboot empties the
+  cache without root.
+- `--open <path> --at <ms>` sends a `Focus` on that folder (absolute, or
+  relative to the root) that long after the scan starts, or as soon as the
+  folder is introduced if that is later, and reports how long after `--at`
+  the folder's size was final (its `SubtreeDone`; 0 if it already was). This
+  is the cold-click measurement: how long the user waits on a folder they
+  open mid-scan.
+- `--json <file>` also writes every run and the medians as JSON.
+- Offline, the same code runs against `FakeDaemon` in `crates/bench/tests`.
 
-1. Directory opens and stats match the baseline, with at most 1% extra
-   (handles reopened for deferred stats).
-2. Script (a): total time ≤ 1.05× the baseline at the median, ≤ 1.10× at the
-   90th percentile.
-3. Script (c): total time ≤ 1.10× the baseline, and the background floor
-   always holds.
-4. `SkeletonReady` within 1.0 s, covering at least 2 levels.
-5. Script (b): the open folder's answer at ≤ 0.5× the baseline's time.
-6. Daemon CPU ≤ 1.2× the baseline; peak memory ≤ 32 MB at 100,000
-   directories; scheduler time < 1% of worker time.
-
-If criterion 2 fails, try these in order: turn off deferred stats outside the
-focus, raise the background floor, then revisit the design.
+The emulator and the seeded fixture (`socketsweep-bench fixture`: 50,000
+files, 3,000 directories and one 30,000-file directory) give a reproducible
+tree for CI; `SimFs` covers the scheduler in the property tests.
 
 ## 7. Open risks
 

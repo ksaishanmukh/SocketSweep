@@ -3669,7 +3669,6 @@ dependencies = [
 name = "socketsweep-bench"
 version = "1.0.0"
 dependencies = [
- "postcard",
  "serde",
  "serde_json",
  "socketsweep-gui-contract",
