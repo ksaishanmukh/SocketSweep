@@ -262,7 +262,7 @@ included) run nothing. The prefix picks the job:
 | `check-<anything>` | The fast gate: formatting, clippy, Rust and GUI tests, lint (about 2 min) |
 | `build-<anything>` | The gate, the phone daemon and app helper, and Windows, macOS and Linux bundles, uploaded as artifacts |
 | `e2e-<anything>` | The emulator end-to-end test and a three-run timing on an x86_64 emulator |
-| `v<version>` | A full build, with the version taken from the tag, attached to a draft release |
+| `v<version>` | A full build plus the emulator end-to-end test; the draft release is created only if both pass, with the version taken from the tag |
 
 ```bash
 git tag check-my-change && git push origin check-my-change
