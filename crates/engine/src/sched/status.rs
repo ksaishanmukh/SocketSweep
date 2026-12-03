@@ -1,6 +1,6 @@
 //! Read-only views of a [`ScanState`].
 
-use socketsweep_wire::{Outcome, ScanMode, Totals};
+use socketsweep_wire::{Outcome, Totals};
 
 use super::{Micros, ScanState};
 
@@ -24,16 +24,7 @@ impl ScanState {
         self.dirs[0].totals
     }
 
-    /// The mode this scan runs in.
-    pub fn mode(&self) -> ScanMode {
-        if self.plain {
-            ScanMode::Plain
-        } else {
-            ScanMode::Focus
-        }
-    }
-
-    /// When the skeleton phase ended, if it has (never in plain mode).
+    /// When the skeleton phase ended, if it has.
     pub fn skeleton_ready_at(&self) -> Option<Micros> {
         self.skeleton_ready_at
     }

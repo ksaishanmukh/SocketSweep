@@ -71,11 +71,10 @@ impl ScanState {
         true
     }
 
-    /// The folder steering the workers. A focus at the root steers nothing,
-    /// and in plain mode the focus is only acknowledged (`FocusState`).
+    /// The folder steering the workers. A focus at the root steers nothing.
     pub(super) fn steering(&self) -> Option<DirId> {
         let f = self.focus?.dir;
-        (!self.plain && f != ROOT_DIR).then_some(f)
+        (f != ROOT_DIR).then_some(f)
     }
 
     /// The side of focus `f` that directory `d`'s task is on.

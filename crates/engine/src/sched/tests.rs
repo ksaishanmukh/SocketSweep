@@ -1,6 +1,6 @@
 //! The focus rule, driven by hand-made listings.
 
-use socketsweep_wire::{DirId, Kind, ScanEvent, ScanMode, ScanOpts, Stat, ROOT_DIR};
+use socketsweep_wire::{DirId, Kind, Stat, ROOT_DIR};
 
 use super::{Pick, ScanState, Task, TaskKind, TaskOutput};
 use crate::fs::{DirRead, FsEntry, FsStat, RootInfo};
@@ -13,7 +13,7 @@ fn state(workers: u8) -> ScanState {
         path: b"/r".to_vec(),
         dev: 1,
     };
-    ScanState::new(root, &ScanOpts::default(), workers, 0)
+    ScanState::new(root, workers, 0)
 }
 
 /// `n` subdirectories. With `early` each is already stat'ed (as for
@@ -169,29 +169,4 @@ fn the_parents_deferred_stats_count_as_focused_work() {
             (B, TaskKind::Full),
         ]
     );
-}
-
-#[test]
-fn plain_mode_acknowledges_the_focus_but_is_not_steered() {
-    let plain = || {
-        let opts = ScanOpts {
-            workers: None,
-            mode: ScanMode::Plain,
-        };
-        let root = RootInfo {
-            path: b"/r".to_vec(),
-            dev: 1,
-        };
-        let mut st = ScanState::new(root, &opts, 8, 0);
-        list(&mut st, ROOT_DIR, subdirs(2, true));
-        list(&mut st, A, subdirs(20, true));
-        st
-    };
-    let (mut focused, mut never) = (plain(), plain());
-    assert!(focused.set_focus(1, B, 1));
-    assert!(matches!(
-        focused.take_events().last(),
-        Some(ScanEvent::FocusState { dir: B, .. })
-    ));
-    assert_eq!(pick_all(&mut focused), pick_all(&mut never));
 }

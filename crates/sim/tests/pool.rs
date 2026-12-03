@@ -9,12 +9,11 @@ use std::time::{Duration, Instant};
 
 use socketsweep_engine::{Fs, RecordingSink, Scan, MAX_DEPTH};
 use socketsweep_sim::{join_path, Checker, RandomShape, SimFs, SlowFs, TreeBuilder};
-use socketsweep_wire::{DirId, Outcome, ScanEvent, ScanMode, ScanOpts, Totals};
+use socketsweep_wire::{DirId, Outcome, ScanEvent, ScanOpts, Totals};
 
 fn opts(workers: u8) -> ScanOpts {
     ScanOpts {
         workers: Some(workers),
-        ..ScanOpts::default()
     }
 }
 
@@ -175,20 +174,17 @@ fn depth_limit_stops_the_walk() {
         d = b.dir(d, format!("d{l}"));
     }
     let fs = b.build(b"/sdcard");
-    for mode in [ScanMode::Focus, ScanMode::Plain] {
-        let sink = Arc::new(RecordingSink::new());
-        let o = ScanOpts {
-            workers: Some(3),
-            mode,
-        };
-        let scan = Scan::new(fs.root(fs.root_path()).unwrap(), &o, Arc::clone(&sink));
-        assert_eq!(scan.run(&fs), Outcome::Complete);
-        let events = sink.events();
-        common::check_complete(&fs, &events, true);
-        let Some(ScanEvent::Finished { totals, .. }) = events.last() else {
-            panic!("no Finished");
-        };
-        assert_ne!(totals.flags & Totals::DEPTH_LIMIT, 0);
-        fs.reset_counters();
-    }
+    let sink = Arc::new(RecordingSink::new());
+    let scan = Scan::new(
+        fs.root(fs.root_path()).unwrap(),
+        &opts(3),
+        Arc::clone(&sink),
+    );
+    assert_eq!(scan.run(&fs), Outcome::Complete);
+    let events = sink.events();
+    common::check_complete(&fs, &events, true);
+    let Some(ScanEvent::Finished { totals, .. }) = events.last() else {
+        panic!("no Finished");
+    };
+    assert_ne!(totals.flags & Totals::DEPTH_LIMIT, 0);
 }
