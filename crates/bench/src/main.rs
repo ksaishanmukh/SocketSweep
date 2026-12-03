@@ -108,6 +108,11 @@ fn scratch(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("socketsweep-bench-{}-{name}", std::process::id()))
 }
 
+/// `error`, followed by what adb and the daemon's log say about it.
+fn with_post_mortem(error: String, transport: &dyn Transport, serial: &str) -> String {
+    format!("{error}\n{}", device::post_mortem(transport, serial))
+}
+
 fn open_arg(a: &Args) -> Result<Option<time::Open>, String> {
     match (&a.open, a.at) {
         (Some(path), Some(at)) => Ok(Some(time::Open {
@@ -142,7 +147,8 @@ fn run_time(a: &Args) -> Result<(), String> {
         a.daemon.clone(),
     )?;
     let name = format!("{} ({serial}, API {}, {})", info.model, info.sdk, info.abi);
-    let report = time::run(&daemon.client, &name, &cfg, &mut |l| println!("{l}"));
+    let report = time::run(&daemon.client, &name, &cfg, &mut |l| println!("{l}"))
+        .map_err(|e| with_post_mortem(e, transport.as_ref(), &serial));
     daemon.stop(transport.as_ref());
     let report = report?;
     if let Some(json) = &a.json {
@@ -203,7 +209,8 @@ fn run_e2e(a: &Args) -> Result<(), String> {
         timeout: Duration::from_secs(a.timeout.unwrap_or(600)),
     };
     let transport: Arc<dyn Transport> = transport;
-    let r = e2e::run(transport, &cfg, &mut |l| log(l));
+    let r = e2e::run(Arc::clone(&transport), &cfg, &mut |l| log(l))
+        .map_err(|e| with_post_mortem(e, transport.as_ref(), &cfg.serial));
     if a.work.is_none() {
         let _ = std::fs::remove_dir_all(&work);
     }

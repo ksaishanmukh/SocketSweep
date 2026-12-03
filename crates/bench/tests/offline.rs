@@ -101,3 +101,36 @@ fn an_unknown_folder_is_an_error() {
     let err = time::run(&c, "fake", &cfg, &mut |_| {}).expect_err("no such folder");
     assert!(err.contains("not a folder of this scan"), "{err}");
 }
+
+/// After a failure, `post_mortem` tells a device adb lost from a daemon
+/// that stopped, and quotes the end of the daemon's log when it can.
+#[test]
+fn the_post_mortem_says_whether_the_device_or_the_daemon_went() {
+    use socketsweep_bench::device::post_mortem;
+    use socketsweep_transport::fake::{FakeDevice, FakeTransport};
+    use socketsweep_transport::{DeviceState, Output};
+
+    let t = FakeTransport::new().with_device(FakeDevice::ready("emu"));
+    t.respond(
+        "emu",
+        "cat /data/local/tmp/socketsweep.log",
+        Output {
+            stdout: b"[daemon] scan 1 of /storage/emulated/0/ssfixture with 4 workers\n".to_vec(),
+            stderr: Vec::new(),
+            exit: Some(0),
+        },
+    );
+    let online = post_mortem(&t, "emu");
+    assert!(online.contains("still online"), "{online}");
+    assert!(online.contains("scan 1 of"), "{online}");
+
+    t.set_state("emu", DeviceState::Offline);
+    let offline = post_mortem(&t, "emu");
+    assert!(
+        offline.contains("Offline") && !offline.contains("scan 1"),
+        "{offline}"
+    );
+
+    t.remove_device("emu");
+    assert!(post_mortem(&t, "emu").contains("no longer lists"));
+}

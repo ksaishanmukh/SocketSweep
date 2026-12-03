@@ -533,6 +533,13 @@ The limit is the phone's storage service (MediaProvider), not the CPU.
     and compare it byte for byte with the fixture → disconnect (daemon
     stopped and removed). The same job then times three full scans of the
     fixture with `socketsweep-bench time` and keeps its JSON as an artifact.
+    When a step fails, `socketsweep-bench` says whether adb still sees the
+    device (else the emulator, not the daemon, dropped the connection) and
+    quotes the end of the daemon's log; `scripts/e2e-post-mortem.sh` waits
+    for the device to come back and prints the guest's uptime, how long
+    adbd and the framework have been running, the daemon's log and the
+    crash buffer. The phone's logcat is copied to the runner as it is
+    written and kept as an artifact.
 
 ## 6. Timing on a device
 
