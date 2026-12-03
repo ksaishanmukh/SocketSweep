@@ -53,18 +53,11 @@ const TARGETS = {
 
 function unzip(zipPath, destDir) {
   if (process.platform === "win32") {
-    execFileSync(
-      "powershell",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        // Paths travel via the environment, never interpolated into the script,
-        // so quotes or other metacharacters in them cannot break the command.
-        "Expand-Archive -LiteralPath $env:SS_ZIP -DestinationPath $env:SS_DEST -Force",
-      ],
-      { stdio: "inherit", env: { ...process.env, SS_ZIP: zipPath, SS_DEST: destDir } },
-    );
+    // Windows' own bsdtar reads zip archives. Named by full path because a
+    // GNU tar earlier on PATH (Git for Windows) cannot, and PowerShell's
+    // Expand-Archive breaks across .NET versions on the CI runners.
+    const tar = `${process.env.SystemRoot ?? "C:\\Windows"}\\System32\\tar.exe`;
+    execFileSync(tar, ["-xf", zipPath, "-C", destDir], { stdio: "inherit" });
   } else {
     execFileSync("unzip", ["-qo", zipPath, "-d", destDir], { stdio: "inherit" });
   }
