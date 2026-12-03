@@ -258,9 +258,15 @@ jobs:
             target/release/bundle/nsis/*.exe
 
   # ── Create GitHub Release (only on tag push) ─────────────────────────────
+  # A release must also pass the emulator end-to-end test: the bundled daemon,
+  # adb and helper are only proven together on a device.
+  e2e:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/e2e.yml
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: write

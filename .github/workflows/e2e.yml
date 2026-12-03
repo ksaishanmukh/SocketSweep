@@ -1,7 +1,8 @@
 name: Emulator end-to-end
 
 # Slow (an emulator boot, a 50,000-file fixture, a few scans), so it runs
-# only on an `e2e-<anything>` tag or by hand from the Actions tab.
+# only on an `e2e-<anything>` tag, by hand from the Actions tab, or from a
+# release build, which waits for it before drafting the release.
 on:
   push:
     tags: ['e2e-*']
@@ -10,13 +11,18 @@ on:
       runs:
         description: Full scans to time
         default: '3'
+  workflow_call:
+    inputs:
+      runs:
+        type: string
+        default: '3'
 
 jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      BENCH_RUNS: ${{ github.event.inputs.runs || '3' }}
+      BENCH_RUNS: ${{ inputs.runs || '3' }}
     steps:
       - uses: actions/checkout@v4
 
