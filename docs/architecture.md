@@ -43,7 +43,7 @@ Every contract has a **fake** implementation, so each side can be tested alone.
 | `crates/daemon`        | Phone binary (lib + bin): `listener`, `session`, `outbox`, `fs_rustix` (`fswalk`), `actions`; the scan is `crates/engine` |
 | `crates/engine`        | `sched`, `aggregate`, `pool`, `trait Fs`, `trait EventSink`, `StdFs`                                                      |
 | `crates/sim`           | Dev-only: `SimFs`, the G1–G3 checker, `SlowFs`, `FakeDaemon`                                                              |
-| `crates/bench`         | Dev-only: `time` (scan timing on a device), the seeded device fixture, the emulator end-to-end test              |
+| `crates/bench`         | Dev-only: `time` (scan timing on a device), the seeded device fixture, the emulator end-to-end test                       |
 | `src-tauri`            | Thin shell: maps generated commands to host-core and emits events                                                         |
 | `src/`                 | React features that import only `src/bindings.ts`, through `src/api/`                                                     |
 
