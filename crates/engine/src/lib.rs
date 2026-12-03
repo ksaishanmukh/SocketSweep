@@ -12,14 +12,10 @@
 //!   [`ScanEvent`](socketsweep_wire::ScanEvent)s at the moment the state
 //!   changes, so a test can drive it directly.
 //!
-//! # Modes
+//! # Scheduling
 //!
-//! [`ScanOpts::mode`](socketsweep_wire::ScanOpts::mode) picks the scheduler.
-//! `Focus` uses a skeleton phase, deferred stats, and steers free workers to
-//! the folder the user has open, keeping a floor of workers on the rest.
-//! `Plain` is the benchmark baseline: no skeleton,
-//! `Full` tasks only, and the focus is acknowledged (`FocusState`) but does
-//! not steer the workers, which spread and descend as with no focus.
+//! A skeleton phase with deferred stats, then free workers steer to the
+//! folder the user has open, keeping a floor of workers on the rest.
 //!
 //! # Running a scan (daemon)
 //!

@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use socketsweep_wire::{DirId, Limits, Outcome, ScanEvent, ScanMode, ScanOpts, ROOT_DIR};
+use socketsweep_wire::{DirId, Limits, Outcome, ScanEvent, ROOT_DIR};
 
 use crate::fs::RootInfo;
 
@@ -44,9 +44,6 @@ pub(crate) const NONE: DirId = DirId::MAX;
 #[derive(Debug)]
 pub struct ScanState {
     pub(crate) workers_n: u8,
-    /// [`ScanMode::Plain`]: no skeleton phase, `Full` tasks only, and the
-    /// focus does not steer the workers.
-    pub(crate) plain: bool,
     pub(crate) root_path: Vec<u8>,
     pub(crate) root_dev: u64,
     pub(crate) dirs: Vec<DirRec>,
@@ -76,15 +73,10 @@ impl ScanState {
     /// Start a scan of `root` with `workers` workers (clamped to
     /// `1..=Limits::max_workers`). Emits [`ScanEvent::Started`], which
     /// introduces [`ROOT_DIR`].
-    pub fn new(root: RootInfo, opts: &ScanOpts, workers: u8, now: Micros) -> Self {
+    pub fn new(root: RootInfo, workers: u8, now: Micros) -> Self {
         let workers = workers.clamp(1, Limits::default().max_workers);
-        let plain = opts.mode == ScanMode::Plain;
-        // With no buckets every pending directory is read with `Full` and
-        // `SkeletonReady` is never sent.
-        let skeleton = (!plain).then(|| vec![VecDeque::from([ROOT_DIR])]);
         let mut s = ScanState {
             workers_n: workers,
-            plain,
             root_path: root.path.clone(),
             root_dev: root.dev,
             dirs: vec![DirRec::new(NONE, Box::default(), 0)],
@@ -92,7 +84,7 @@ impl ScanState {
             workers: vec![WorkerSlot::default(); usize::from(workers)],
             focus: None,
             last_seq: None,
-            skeleton,
+            skeleton: Some(vec![VecDeque::from([ROOT_DIR])]),
             skeleton_ready_at: None,
             unlisted_by_depth: vec![1],
             unlisted: 1,

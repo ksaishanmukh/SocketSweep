@@ -69,12 +69,12 @@ impl<S: EventSink> Scan<S> {
     /// Set up a scan of an already resolved root ([`Fs::root`]) with
     /// [`workers_for`]`(opts)` workers. Emits `Started` to `sink` at once.
     pub fn new(root: RootInfo, opts: &ScanOpts, sink: S) -> Self {
-        Self::with_workers(root, opts, workers_for(opts), sink)
+        Self::with_workers(root, workers_for(opts), sink)
     }
 
     /// As [`Scan::new`] with an explicit worker count.
-    pub fn with_workers(root: RootInfo, opts: &ScanOpts, workers: u8, sink: S) -> Self {
-        let mut state = ScanState::new(root, opts, workers, 0);
+    pub fn with_workers(root: RootInfo, workers: u8, sink: S) -> Self {
+        let mut state = ScanState::new(root, workers, 0);
         let started = state.take_events();
         let shared = Arc::new(Shared {
             state: Mutex::new(state),

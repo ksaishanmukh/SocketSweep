@@ -10,12 +10,11 @@ use std::time::{Duration, Instant};
 use proptest::prelude::*;
 use socketsweep_engine::{Fs, RecordingSink, Scan};
 use socketsweep_sim::{Checker, RandomShape, SimFs, SlowFs};
-use socketsweep_wire::{DirId, Outcome, ScanEvent, ScanMode, ScanOpts};
+use socketsweep_wire::{DirId, Outcome, ScanEvent, ScanOpts};
 
-fn small_opts(workers: u8, mode: ScanMode) -> ScanOpts {
+fn small_opts(workers: u8) -> ScanOpts {
     ScanOpts {
         workers: Some(workers),
-        mode,
     }
 }
 
@@ -109,18 +108,17 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: 32, ..ProptestConfig::default() })]
 
     /// Exactly-once listing and stats, totals equal to the ground truth (per
-    /// directory without deletes, at the root with them) and G1–G3, in both
-    /// modes, under focus changes and deletes from another thread.
+    /// directory without deletes, at the root with them) and G1–G3, under
+    /// focus changes and deletes from another thread.
     #[test]
     fn scans_are_exact_and_ordered(
         tree in any::<u64>(),
         workers in 1u8..=8,
         script in steps(),
         deletes in any::<bool>(),
-        mode in prop_oneof![Just(ScanMode::Focus), Just(ScanMode::Plain)],
     ) {
         let fs = slow(SimFs::random(tree, RandomShape::default()));
-        let opts = small_opts(workers, mode);
+        let opts = small_opts(workers);
         let (events, pruned) = run_script(&fs, &opts, &script, deletes);
         common::check_complete(&fs.inner, &events, pruned == 0);
         let n = events.iter().filter(|e| matches!(e, ScanEvent::Pruned { .. })).count();
@@ -132,7 +130,7 @@ proptest! {
     fn hardlinks_count_once(tree in any::<u64>(), workers in 1u8..=8) {
         let shape = RandomShape { hardlinks: true, ..RandomShape::default() };
         let fs = slow(SimFs::random(tree, shape));
-        let opts = small_opts(workers, ScanMode::Focus);
+        let opts = small_opts(workers);
         let (events, _) = run_script(&fs, &opts, &[], false);
         common::check_complete(&fs.inner, &events, false);
     }
@@ -143,7 +141,7 @@ proptest! {
     #[test]
     fn cancel_ends_cleanly(tree in any::<u64>(), workers in 1u8..=8, after_us in 0u64..20_000) {
         let fs = slow(SimFs::random(tree, RandomShape::default()));
-        let opts = small_opts(workers, ScanMode::Focus);
+        let opts = small_opts(workers);
         let sink = Arc::new(RecordingSink::new());
         let scan = Scan::new(fs.root(fs.inner.root_path()).unwrap(), &opts, Arc::clone(&sink));
         let runner = {
@@ -181,7 +179,7 @@ fn focus_seq_and_settled() {
         },
     );
     let root = fs.root(fs.root_path()).unwrap();
-    let mut st = ScanState::new(root, &ScanOpts::default(), 1, 0);
+    let mut st = ScanState::new(root, 1, 0);
     let mut events = st.take_events();
     let mut now = 0;
     while !st.is_finished() {
