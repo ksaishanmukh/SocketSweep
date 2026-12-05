@@ -44,6 +44,7 @@ const COMMAND_NAMES: (keyof Commands)[] = [
   "pairDevice",
   "connectWireless",
   "wirelessServices",
+  "listVolumes",
   "connect",
   "disconnect",
   "startScan",
@@ -137,6 +138,7 @@ export function resetApi() {
   // Commands that answer with nothing and are called without being awaited.
   commands.listDevices.mockResolvedValue([]);
   commands.wirelessServices.mockResolvedValue([]);
+  commands.listVolumes.mockResolvedValue([]);
   commands.focus.mockResolvedValue(null);
   commands.cancelScan.mockResolvedValue(null);
   commands.cancelCopy.mockResolvedValue(null);

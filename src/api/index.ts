@@ -69,6 +69,8 @@ export type {
   ViewRequest,
   ViewSort,
   WirelessService,
+  Volume,
+  VolumeKind,
 } from "../bindings";
 
 import type { CommandError, ErrorCode } from "../bindings";
