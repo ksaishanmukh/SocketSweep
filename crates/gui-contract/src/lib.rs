@@ -52,6 +52,7 @@ mod nodes;
 mod overview;
 mod queries;
 mod staged;
+mod wireless;
 
 pub use actions::{CopyResult, DeleteFailure, DeletedMany};
 pub use devices::{Connected, Device, DeviceState, ScanRecord, ScanStarted, Totals};
@@ -72,6 +73,7 @@ pub use queries::{
     AppUsage, Crumb, InternalUsage, Row, SearchRequest, TreemapNode, View, ViewRequest,
 };
 pub use staged::{StagedChanged, StagedItem, StagedSummary, StagedTotals};
+pub use wireless::{ConnectWirelessRequest, PairRequest, WirelessService};
 
 /// Rows per view when `limit` is not given. Enough to fill any screen; the
 /// GUI virtualises and asks for more if it needs them.

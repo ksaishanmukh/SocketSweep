@@ -25,6 +25,15 @@
 //! or the session ends. What it learns is kept per connection, so a rescan
 //! shows names at once, and each answer is announced with `apps-updated`.
 //!
+//! # Wi-Fi
+//!
+//! `pair_device`, `connect_wireless` and `wireless_services` (see
+//! `wireless.rs`) get a phone onto the adb server over Wi-Fi; from then on it
+//! is an ordinary device whose serial is an address, and a session on it is
+//! the same as over a cable. They take no busy slot. A dropped wireless
+//! connection ends the session like any lost one; only the words differ (the
+//! message and the device hint say to check the Wi-Fi, not the cable).
+//!
 //! # Sessions
 //!
 //! One phone at a time. Every scan gets a new GUI [`SessionId`], so a node
@@ -46,6 +55,7 @@ mod queries;
 mod scan;
 mod staged;
 mod state;
+mod wireless;
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
