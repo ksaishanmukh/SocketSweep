@@ -116,7 +116,8 @@ button:disabled {
   cursor: not-allowed;
 }
 
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
   accent-color: var(--accent);
   width: 16px;
   height: 16px;
