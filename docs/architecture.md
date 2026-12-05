@@ -444,13 +444,14 @@ The limit is the phone's storage service (MediaProvider), not the CPU.
   `totalChildren`. `search` takes the same filter without the name, the same
   sort, and a folder to search inside (or the whole tree).
 - **Overview:** `overview` returns the tree's bytes per category, the ten
-  largest files, the eight largest apps, leftovers (folders of packages the
+  largest files, the eight largest apps (see "App helper"), leftovers (folders of packages the
   phone says are not installed; only once the helper has answered), the
   folders that reported `DirFailed`, and the change in total size since the
   previous finished scan of the same phone and root, from the history file.
 - **App helper:** after a scan has started, a thread pushes the bundled
   `socketsweep-helper.dex` to `/data/local/tmp` (once per connection) and runs
-  it with `app_process` to list installed apps and their labels. Icons follow
+  it with `app_process` to list installed apps and their labels. Their
+  internal storage follows, in a run of its own. Icons follow
   in separate runs of at most 30 packages, only for installed packages that
   own folders, largest first, because drawing icons crashes the helper on some
   phones and a crash should cost only that run. Every run is given up after
@@ -458,6 +459,32 @@ The limit is the phone's storage service (MediaProvider), not the CPU.
   with package names only. Labels and icons are kept for the connection, so a
   rescan shows them at once; each arrival emits `apps-updated`. Disconnecting
   kills the helper and removes it with the daemon.
+  - **Line format (version 2).** One JSON object per line, UTF-8: `{"v":2}`,
+    then per app `{"pkg","label","system"}` plus, only where asked for,
+    `"icon"` (base64 PNG) and `"stats":{"app","data","cache"}` in bytes.
+    The parser accepts version 1 (no `stats`) as well, ignores unknown fields,
+    and drops a malformed `stats` object or icon rather than the line.
+  - **Internal storage.** Between the names and the icons, one run with
+    `apps --stats` asks the phone's `StorageStatsManager`
+    (`queryStatsForPackage`, default volume, the current user) for every
+    package; the shell user is allowed to, with no extra permission. Each
+    query has its own try/catch: a package the phone refuses simply has no
+    `stats`, and lines are flushed one by one as before. `data` is the phone's
+    data figure minus its cache, so `app + data + cache` is the app's whole
+    internal storage. Figures are fetched once per scan and not kept across
+    scans. The overview's `appStats` says `pending`, `ready`, `denied` (apps
+    were listed, none had figures) or `unavailable` (no helper, or the run
+    failed); the helper's names never wait on it.
+  - **Space by app.** An app's total is its folders under `Android/data`,
+    `media` and `obb` plus its internal storage, with `folders` and `internal`
+    (`app`, `data`, `cache`) kept apart for the split; apps with figures but
+    no folders are listed too, with no node to open. The phone's data and
+    cache figures include the app's own `Android/data` folder, which the scan
+    already counts, and the app figure is taken to include `Android/obb` (not
+    confirmed on a phone with a large obb), so the host subtracts those
+    folders' disk sizes (`cache` within `Android/data/<pkg>` from the cache
+    figure, the rest from data) before adding, never below zero. `Android/media`
+    is not in the phone's figures and is not subtracted.
 - **Staged delete:** the GUI's Delete only queues. Each scan's tree holds a
   set of staged nodes, changed with `stageDelete`, `unstageDelete` and
   `clearStaged` (each refuses a stale, removed or root node and returns the
