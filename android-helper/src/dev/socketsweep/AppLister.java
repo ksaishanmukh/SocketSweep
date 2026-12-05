@@ -22,13 +22,20 @@ final class AppLister {
         return pm.getInstalledApplications(0);
     }
 
-    static String line(PackageManager pm, ApplicationInfo app, Options options) {
-        StringBuilder sb = new StringBuilder(128);
+    /** {@code stats} is null unless the host asked for them. */
+    static String line(PackageManager pm, ApplicationInfo app, Options options, AppStats stats) {
+        StringBuilder sb = new StringBuilder(160);
         sb.append("{\"pkg\":");
         Json.appendString(sb, app.packageName);
         sb.append(",\"label\":");
         Json.appendString(sb, label(pm, app));
         sb.append(",\"system\":").append(isSystem(app));
+        long[] bytes = stats == null ? null : stats.query(app.packageName);
+        if (bytes != null) {
+            sb.append(",\"stats\":{\"app\":").append(bytes[0]);
+            sb.append(",\"data\":").append(bytes[1]);
+            sb.append(",\"cache\":").append(bytes[2]).append('}');
+        }
         if (options.iconPackages.contains(app.packageName) && hasIcon(app)) {
             String icon = IconRenderer.pngBase64(pm, app, options.iconSize);
             if (icon != null) {
