@@ -7,7 +7,7 @@ use std::sync::Arc;
 #[cfg(doc)]
 use super::FakeTransport;
 use super::PipeEnd;
-use crate::{DeviceInfo, DeviceState, Output, Result, TransportError};
+use crate::{DeviceInfo, DeviceState, Output, Result, TransportError, WirelessService};
 
 /// A device to add to a [`FakeTransport`].
 #[derive(Debug, Clone)]
@@ -52,6 +52,9 @@ pub enum FakeOp {
     Push,
     Pull,
     OpenTunnel,
+    Pair,
+    ConnectWireless,
+    WirelessServices,
 }
 
 pub(super) type ShellHandler = Arc<dyn Fn(&str) -> Option<Output> + Send + Sync>;
@@ -66,10 +69,23 @@ pub(super) struct DeviceSlot {
     pub(super) tunnels_opened: HashMap<String, usize>,
 }
 
+/// What the fake network offers for wireless debugging.
+#[derive(Default)]
+pub(super) struct FakeWireless {
+    /// `(pairing address, code)` pairs that pairing accepts.
+    pub(super) pairings: Vec<(String, String)>,
+    /// Connect addresses that answer, and the phone behind each.
+    pub(super) phones: Vec<(String, FakeDevice)>,
+    pub(super) services: Vec<WirelessService>,
+    /// Every address `pair` was asked about. Never the code.
+    pub(super) pair_log: Vec<String>,
+}
+
 #[derive(Default)]
 pub(super) struct FakeState {
     pub(super) devices: Vec<DeviceSlot>,
     pub(super) faults: Vec<(FakeOp, TransportError)>,
+    pub(super) wireless: FakeWireless,
 }
 
 impl FakeState {
