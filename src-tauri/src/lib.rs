@@ -30,6 +30,7 @@ pub fn specta_builder() -> Builder<Wry> {
             commands::pair_device,
             commands::connect_wireless,
             commands::wireless_services,
+            commands::list_volumes,
             commands::connect,
             commands::disconnect,
             commands::start_scan,
