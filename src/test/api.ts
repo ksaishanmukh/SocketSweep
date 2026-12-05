@@ -230,6 +230,7 @@ export function overview(over: Partial<Overview> = {}): Overview {
     biggestFiles: [],
     apps: [],
     appsStatus: "ready",
+    appStats: "ready",
     leftovers: { total: size(0), apps: [] },
     unreadable: [],
     sinceLastScan: null,

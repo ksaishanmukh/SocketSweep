@@ -83,7 +83,7 @@ use socketsweep_wire::{Kind, Outcome, Totals, ROOT_DIR};
 #[cfg(doc)]
 use socketsweep_wire::DirId;
 
-use crate::apps::AppCatalog;
+use crate::apps::{AppCatalog, AppStorage};
 use nodes::{DirRec, DirState, Node, NONE};
 
 pub use category::category_of;
@@ -141,6 +141,8 @@ pub struct Tree {
     scan_time: i64,
     /// What the phone has said about installed apps.
     apps: AppCatalog,
+    /// What the phone has said about their internal storage.
+    app_storage: AppStorage,
     /// Nodes queued for deletion; see `staged.rs`.
     staged: BTreeSet<NodeId>,
     /// A staged node left the tree and nobody has been told yet.
@@ -179,6 +181,7 @@ impl Tree {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX)),
             apps: AppCatalog::default(),
+            app_storage: AppStorage::default(),
             staged: BTreeSet::new(),
             staged_dropped: false,
         }

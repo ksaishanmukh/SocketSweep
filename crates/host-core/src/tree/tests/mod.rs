@@ -1,3 +1,4 @@
+mod app_storage;
 mod categories;
 mod ingest;
 mod mtime;

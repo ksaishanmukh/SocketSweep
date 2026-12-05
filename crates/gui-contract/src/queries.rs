@@ -151,7 +151,8 @@ pub struct TreemapNode {
     pub children: Vec<TreemapNode>,
 }
 
-/// Storage owned by one app, summed across its data, obb and media folders.
+/// Storage owned by one app: its data, obb and media folders on shared
+/// storage, plus, once the phone has said, its own internal storage.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AppUsage {
@@ -162,8 +163,34 @@ pub struct AppUsage {
     /// As on [`AppTag`].
     pub installed: bool,
     pub has_icon: bool,
+    /// Everything the app occupies: `folders` plus `internal`.
     pub size: Size,
+    /// Files in the app's folders on shared storage.
     pub files: u32,
-    /// The largest folder the package owns, for navigating to it.
-    pub node: NodeRef,
+    /// The largest folder the package owns on shared storage, for navigating
+    /// to it. `None` for an app that keeps everything internal.
+    pub node: Option<NodeRef>,
+    /// The part on shared storage: its folders under `Android/data`, `media`
+    /// and `obb`.
+    pub folders: Size,
+    /// The part in the app's own storage; `None` until the phone has said.
+    pub internal: Option<InternalUsage>,
+}
+
+/// What an app occupies in its own storage, which no file listing can see.
+/// The three add up to the internal part of [`AppUsage::size`]; whatever the
+/// phone also counts inside the app's shared-storage folders is left out, so
+/// nothing is counted twice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InternalUsage {
+    /// The installed code and resources.
+    #[specta(type = Number)]
+    pub app: u64,
+    /// The app's saved data, without its cache.
+    #[specta(type = Number)]
+    pub data: u64,
+    /// Cached data the app can rebuild.
+    #[specta(type = Number)]
+    pub cache: u64,
 }

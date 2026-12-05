@@ -34,6 +34,13 @@
   --cat-archive: #6240c8;
   --cat-doc: #d0437c;
   --cat-other: #8590a2;
+
+  /* The parts of an app's space. They reuse theme colours, so both themes
+   * come for free; the legend always names them, colour is never alone. */
+  --split-folders: var(--accent);
+  --split-app: var(--cat-archive);
+  --split-data: var(--cat-photo);
+  --split-cache: var(--cat-other);
 }
 
 @media (prefers-color-scheme: dark) {

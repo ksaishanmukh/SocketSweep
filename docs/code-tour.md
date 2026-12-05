@@ -229,8 +229,13 @@ message, a daemon handler) holds for delete and for starting a scan.
 - **Change how the phone is reached.** [`transport-adb`](../crates/transport-adb)
   (device discovery, tunnel) and [`host-core/daemon/`](../crates/host-core/src/daemon)
   (push and start the daemon).
-- **Change app names and icons.** [`host-core/apps/`](../crates/host-core/src/apps)
-  (pushing and running the helper, `AppCatalog`), the per-scan thread in
+- **Change app names, icons and storage figures.**
+  [`host-core/apps/`](../crates/host-core/src/apps)
+  (pushing and running the helper, `AppCatalog`, `AppStorage` for each app's
+  internal storage), `Tree::app_breakdown` in
+  [`tree/breakdowns.rs`](../crates/host-core/src/tree/breakdowns.rs) (folders plus
+  internal, minus what the phone counts twice), the GUI card
+  [`AppsCard.tsx`](../src/components/overview/AppsCard.tsx), the per-scan thread in
   [`host-core/app/apps.rs`](../crates/host-core/src/app/apps.rs), and the
   helper itself in [`android-helper/`](../android-helper), whose output
   format `wire::apps` parses.

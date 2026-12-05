@@ -27,6 +27,24 @@ pub(crate) fn helper_output(apps: &[(&str, &str, Option<&str>)]) -> Output {
     }
 }
 
+/// `{"v":2}` then one line per `(package, label, stats)`.
+pub(crate) fn helper_output_with_stats(apps: &[(&str, &str, Option<[u64; 3]>)]) -> Output {
+    let mut out = String::from("{\"v\":2}\n");
+    for (pkg, label, stats) in apps {
+        let stats = stats.map_or(String::new(), |[app, data, cache]| {
+            format!(",\"stats\":{{\"app\":{app},\"data\":{data},\"cache\":{cache}}}")
+        });
+        out.push_str(&format!(
+            "{{\"pkg\":\"{pkg}\",\"label\":\"{label}\",\"system\":false{stats}}}\n"
+        ));
+    }
+    Output {
+        stdout: out.into_bytes(),
+        stderr: Vec::new(),
+        exit: Some(0),
+    }
+}
+
 fn phone() -> (Arc<FakeTransport>, Arc<dyn Transport>) {
     let fake = Arc::new(FakeTransport::new().with_device(FakeDevice::ready("P1")));
     let t: Arc<dyn Transport> = fake.clone();
@@ -81,6 +99,31 @@ fn the_command_names_the_helper_and_quotes_the_icon_list() {
         with_icons.ends_with(" apps --icons 'a.b,c.d' --icon-size 48"),
         "{with_icons}"
     );
+}
+
+#[test]
+fn the_stats_command_is_the_plain_listing_plus_a_flag() {
+    assert_eq!(
+        stats_command(),
+        format!("{} --stats", helper_command(&[], 48))
+    );
+}
+
+#[test]
+fn stats_come_back_with_the_apps_that_have_them() {
+    let (fake, t) = phone();
+    fake.respond(
+        "P1",
+        "CLASSPATH=",
+        helper_output_with_stats(&[("com.a", "A", Some([1, 2, 3])), ("com.b", "B", None)]),
+    );
+    let apps = list_stats(&t, "P1", &fast()).unwrap();
+    assert_eq!(
+        apps[0].stats.map(|s| (s.app, s.data, s.cache)),
+        Some((1, 2, 3))
+    );
+    assert_eq!(apps[1].stats, None);
+    assert!(fake.shell_log("P1")[0].ends_with(" --stats"));
 }
 
 #[test]

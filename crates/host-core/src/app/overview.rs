@@ -27,6 +27,7 @@ pub(super) fn overview(inner: &Inner, by: SizeMetric) -> CmdResult<Overview> {
         biggest_files: tree.largest_files(OVERVIEW_BIGGEST_FILES, by),
         apps: tree.app_breakdown(OVERVIEW_APPS, by),
         apps_status: tree.apps().status(),
+        app_stats: tree.app_storage().status(),
         leftovers: tree.leftovers(by),
         unreadable: tree.unreadable_folders(),
         since_last_scan,
