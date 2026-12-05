@@ -22,7 +22,8 @@ export function Blocked({ device }: { device: Device }) {
           debugging?” prompt. Tick “Always allow from this computer” to skip this next time.
         </p>
       ) : (
-        trouble.fix && <p className="mt-4 text-[14px] text-muted">{trouble.fix}</p>
+        trouble.fix &&
+        !device.wireless && <p className="mt-4 text-[14px] text-muted">{trouble.fix}</p>
       )}
       {device.hint && <p className="mt-2 text-[13px] text-muted">{device.hint}</p>}
       <button
