@@ -82,7 +82,7 @@ jobs:
             # package every image has. CRs are stripped in case adb adds them.
             adb push src-tauri/bin/socketsweep-helper.dex /data/local/tmp/socketsweep-helper.dex
             adb shell "CLASSPATH=/data/local/tmp/socketsweep-helper.dex app_process / dev.socketsweep.Helper apps" | tr -d '\r' > helper.out
-            head -n 1 helper.out | grep -qx '{"v":1}'
+            head -n 1 helper.out | grep -qx '{"v":2}'
             grep -Eq '"pkg":"com.android.settings","label":"[^"]+"' helper.out
             # Icon rendering is still being proven on devices, so this run only reports: whether icons came back, the helper's own errors and its exit code.
             timeout 90 adb shell "CLASSPATH=/data/local/tmp/socketsweep-helper.dex app_process / dev.socketsweep.Helper apps --icons com.android.settings,com.android.chrome 2>&1; echo helper-exit=\$?" | tr -d '\r' | awk '/"icon"/{print substr($0,1,140) "..."; next} !/^\{"pkg"/{print}' | head -60 || true
