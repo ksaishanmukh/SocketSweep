@@ -13,6 +13,7 @@ import { events as generated } from "../bindings";
 
 export { commands } from "../bindings";
 export type {
+  AppStatsStatus,
   AppTag,
   AppUsage,
   AppsStatus,
@@ -33,6 +34,7 @@ export type {
   EntryKind,
   ErrorCode,
   FocusState,
+  InternalUsage,
   KindFilter,
   Leftover,
   Leftovers,

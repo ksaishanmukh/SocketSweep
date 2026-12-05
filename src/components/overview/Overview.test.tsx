@@ -33,6 +33,8 @@ function app(over: Partial<AppUsage> = {}): AppUsage {
     size: size(5000),
     files: 10,
     node: node(40),
+    folders: size(5000),
+    internal: null,
     ...over,
   };
 }
@@ -167,6 +169,74 @@ describe("space by app", () => {
       }),
     );
   });
+});
+
+describe("space by app, with the apps' own storage", () => {
+  const MB = 1024 * 1024;
+
+  it("splits an app into what is on storage, the app, its data and its cache", async () => {
+    await renderBrowsing({
+      overview: overview({
+        apps: [
+          app({
+            label: "Maps",
+            size: size(10 * MB),
+            folders: size(1 * MB),
+            internal: { app: 2 * MB, data: 6 * MB, cache: 1 * MB },
+          }),
+        ],
+        appStats: "ready",
+      }),
+    });
+    const maps = card(/Space by app/);
+    for (const [label, bytes] of [
+      ["On storage", "1.0 MB"],
+      ["App", "2.0 MB"],
+      ["Data", "6.0 MB"],
+      ["Cache", "1.0 MB"],
+    ]) {
+      const part = within(maps).getByText(label).parentElement;
+      expect(within(part as HTMLElement).getByText(bytes)).toBeTruthy();
+    }
+    expect(within(maps).getByText("10.0 MB")).toBeTruthy();
+    expect(within(maps).queryByText(/doesn’t let|isn’t available|Reading each/)).toBeNull();
+  });
+
+  it("lists an app that keeps everything internal, without a folder to open", async () => {
+    await renderBrowsing({
+      overview: overview({
+        apps: [
+          app({
+            package: "com.android.ai",
+            label: "AI Service",
+            node: null,
+            files: 0,
+            size: size(7 * MB),
+            folders: size(0),
+            internal: { app: 0, data: 7 * MB, cache: 0 },
+          }),
+        ],
+      }),
+    });
+    const apps = card(/Space by app/);
+    expect(within(apps).getByText("AI Service")).toBeTruthy();
+    expect(within(apps).getByText("Data")).toBeTruthy();
+    expect(within(apps).queryByRole("button")).toBeNull();
+  });
+
+  it.each([
+    ["denied", /doesn’t let SocketSweep read apps’ own storage/],
+    ["unavailable", /own storage isn’t available/],
+    ["pending", /Reading each app’s own storage/],
+  ] as const)(
+    "says quietly, when the status is %s, that only folders are counted",
+    async (stats, text) => {
+      await renderBrowsing({ overview: overview({ apps: [app()], appStats: stats }) });
+      const apps = card(/Space by app/);
+      expect(within(apps).getByText(text)).toBeTruthy();
+      expect(within(apps).queryByText("Cache")).toBeNull();
+    },
+  );
 });
 
 describe("leftovers", () => {

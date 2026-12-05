@@ -35,6 +35,7 @@ export function OverviewScreen({ session }: { session: ScanSession }) {
         <AppsCard
           apps={overview.apps}
           metric={metric}
+          stats={overview.appStats}
           onOpen={(node) => void actions.explore(node)}
         />
         <LeftoversCard
