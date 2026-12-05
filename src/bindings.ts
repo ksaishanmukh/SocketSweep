@@ -144,6 +144,23 @@ export const events = {
 
 /* Types */
 /**
+ *  Whether the phone has said how much storage each app uses internally:
+ *  code, saved data and cache, which no file listing reaches.
+ */
+export type AppStatsStatus = 
+/**  Not asked yet, or still asking. */
+"pending" | 
+/**  The phone gave figures; an app it gave none for has no `internal`. */
+"ready" | 
+/**
+ *  The phone answered but gave no figures: the helper is not allowed to
+ *  read them on this phone.
+ */
+"denied" | 
+/**  The helper could not run or does not know how to ask. */
+"unavailable";
+
+/**
  *  The app a folder belongs to: a folder directly under `Android/data`,
  *  `Android/media` or `Android/obb` named like a package.
  */
@@ -161,7 +178,10 @@ export type AppTag = {
 	hasIcon: boolean,
 };
 
-/**  Storage owned by one app, summed across its data, obb and media folders. */
+/**
+ *  Storage owned by one app: its data, obb and media folders on shared
+ *  storage, plus, once the phone has said, its own internal storage.
+ */
 export type AppUsage = {
 	/**  Android package name, e.g. `com.example.game`. */
 	package: string,
@@ -170,10 +190,22 @@ export type AppUsage = {
 	/**  As on [`AppTag`]. */
 	installed: boolean,
 	hasIcon: boolean,
+	/**  Everything the app occupies: `folders` plus `internal`. */
 	size: Size,
+	/**  Files in the app's folders on shared storage. */
 	files: number,
-	/**  The largest folder the package owns, for navigating to it. */
-	node: NodeRef,
+	/**
+	 *  The largest folder the package owns on shared storage, for navigating
+	 *  to it. `None` for an app that keeps everything internal.
+	 */
+	node: NodeRef | null,
+	/**
+	 *  The part on shared storage: its folders under `Android/data`, `media`
+	 *  and `obb`.
+	 */
+	folders: Size,
+	/**  The part in the app's own storage; `None` until the phone has said. */
+	internal: InternalUsage | null,
 };
 
 /**
@@ -398,6 +430,21 @@ export type FocusState = {
 	settled: boolean,
 };
 
+/**
+ *  What an app occupies in its own storage, which no file listing can see.
+ *  The three add up to the internal part of [`AppUsage::size`]; whatever the
+ *  phone also counts inside the app's shared-storage folders is left out, so
+ *  nothing is counted twice.
+ */
+export type InternalUsage = {
+	/**  The installed code and resources. */
+	app: number,
+	/**  The app's saved data, without its cache. */
+	data: number,
+	/**  Cached data the app can rebuild. */
+	cache: number,
+};
+
 /**  Folders or files. Symbolic links and special files count as files. */
 export type KindFilter = "folder" | "file";
 
@@ -451,11 +498,13 @@ export type Overview = {
 	/**  The ten largest files, with their folders. */
 	biggestFiles: Row[],
 	/**
-	 *  The eight apps using the most storage under `Android/data`,
-	 *  `Android/media` and `Android/obb`.
+	 *  The eight apps using the most storage: their folders under
+	 *  `Android/data`, `Android/media` and `Android/obb`, plus their own
+	 *  internal storage once `appStats` is `ready`.
 	 */
 	apps: AppUsage[],
 	appsStatus: AppsStatus,
+	appStats: AppStatsStatus,
 	/**
 	 *  Folders of apps that are no longer installed. Empty until
 	 *  `appsStatus` is `ready`.

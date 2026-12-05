@@ -65,9 +65,12 @@ pub use nodes::{
     AppTag, Category, EntryKind, Measure, NodeId, NodeRef, SessionId, Size, SizeMetric,
 };
 pub use overview::{
-    AppsStatus, CategoryUsage, Leftover, Leftovers, Overview, SinceLastScan, UnreadableFolder,
+    AppStatsStatus, AppsStatus, CategoryUsage, Leftover, Leftovers, Overview, SinceLastScan,
+    UnreadableFolder,
 };
-pub use queries::{AppUsage, Crumb, Row, SearchRequest, TreemapNode, View, ViewRequest};
+pub use queries::{
+    AppUsage, Crumb, InternalUsage, Row, SearchRequest, TreemapNode, View, ViewRequest,
+};
 pub use staged::{StagedChanged, StagedItem, StagedSummary, StagedTotals};
 
 /// Rows per view when `limit` is not given. Enough to fill any screen; the

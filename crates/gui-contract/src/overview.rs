@@ -20,6 +20,22 @@ pub enum AppsStatus {
     Unavailable,
 }
 
+/// Whether the phone has said how much storage each app uses internally:
+/// code, saved data and cache, which no file listing reaches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AppStatsStatus {
+    /// Not asked yet, or still asking.
+    Pending,
+    /// The phone gave figures; an app it gave none for has no `internal`.
+    Ready,
+    /// The phone answered but gave no figures: the helper is not allowed to
+    /// read them on this phone.
+    Denied,
+    /// The helper could not run or does not know how to ask.
+    Unavailable,
+}
+
 /// The whole scan at a glance. Every figure is as far as the scan has got.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -34,10 +50,12 @@ pub struct Overview {
     pub categories: Vec<CategoryUsage>,
     /// The ten largest files, with their folders.
     pub biggest_files: Vec<Row>,
-    /// The eight apps using the most storage under `Android/data`,
-    /// `Android/media` and `Android/obb`.
+    /// The eight apps using the most storage: their folders under
+    /// `Android/data`, `Android/media` and `Android/obb`, plus their own
+    /// internal storage once `appStats` is `ready`.
     pub apps: Vec<AppUsage>,
     pub apps_status: AppsStatus,
+    pub app_stats: AppStatsStatus,
     /// Folders of apps that are no longer installed. Empty until
     /// `appsStatus` is `ready`.
     pub leftovers: Leftovers,

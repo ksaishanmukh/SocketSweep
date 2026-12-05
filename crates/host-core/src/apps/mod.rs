@@ -4,7 +4,8 @@
 //! (`android-helper/`, bundled as a `.dex`) runs on the phone through
 //! `app_process` and prints them, one JSON line per app (parsed by
 //! [`socketsweep_wire::apps::parse_apps`]). [`helper`] pushes and runs it;
-//! [`AppCatalog`] is what the tree knows from it.
+//! [`AppCatalog`] is what the tree knows from it, and [`AppStorage`] holds
+//! the apps' internal storage, which only the helper can read.
 //!
 //! Everything here is best effort. Without the helper the GUI still has every
 //! package name, from the folders under `Android/data`, `Android/media` and
@@ -12,8 +13,10 @@
 
 mod catalog;
 pub mod helper;
+mod storage;
 
 pub use catalog::AppCatalog;
+pub use storage::AppStorage;
 
 /// Where the helper is pushed.
 pub const DEVICE_HELPER: &str = "/data/local/tmp/socketsweep-helper.dex";

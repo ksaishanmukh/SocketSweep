@@ -13,7 +13,7 @@ use socketsweep_wire::apps::AppInfo;
 use super::state::{Conn, Inner, Scan};
 use super::HostEvent;
 use crate::apps::helper::{self, HelperOptions};
-use crate::apps::AppCatalog;
+use crate::apps::{AppCatalog, AppStorage};
 use crate::lock;
 
 /// What the helper has reported on one phone, kept for the connection.
@@ -45,6 +45,16 @@ pub(super) fn initial_catalog(inner: &Inner, conn: &Conn) -> AppCatalog {
         }
         None => AppCatalog::default(),
     }
+}
+
+/// What a new scan's tree starts with for apps' internal storage: nothing
+/// yet, or no way to ask. Figures are fetched afresh for every scan, because
+/// they change as the user cleans up.
+pub(super) fn initial_storage(inner: &Inner) -> AppStorage {
+    if inner.config.daemon.helper.is_none() {
+        return AppStorage::unavailable();
+    }
+    AppStorage::default()
 }
 
 /// The icon of `package` as base64 PNG, if the current phone gave one.
@@ -103,6 +113,7 @@ impl Job {
                 return;
             }
         }
+        self.storage();
         self.icons();
     }
 
@@ -133,7 +144,33 @@ impl Job {
             if tree.apps().status() == AppsStatus::Pending {
                 tree.set_apps(AppCatalog::unavailable());
             }
+            tree.set_app_storage(AppStorage::unavailable());
         }
+        self.announce();
+    }
+
+    /// Each app's internal storage, in a run of its own after the names. A
+    /// failure leaves the apps with their folders only.
+    fn storage(&self) {
+        if !self.current() {
+            return;
+        }
+        let serial = &self.conn.daemon.serial;
+        let storage = match helper::list_stats(&self.transport, serial, &self.options) {
+            Ok(apps) => {
+                let listed = apps.len();
+                let stats = apps
+                    .into_iter()
+                    .filter_map(|app| Some((app.pkg, app.stats?)))
+                    .collect();
+                AppStorage::answered(listed, stats)
+            }
+            Err(e) => {
+                tracing::warn!("the app helper gave no app storage figures: {e}");
+                AppStorage::unavailable()
+            }
+        };
+        lock(&self.scan.tree).set_app_storage(storage);
         self.announce();
     }
 

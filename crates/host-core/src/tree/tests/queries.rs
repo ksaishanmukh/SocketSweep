@@ -129,7 +129,9 @@ fn apps_are_summed_across_areas() {
     assert_eq!(apps[0].files, 2);
     // Points at the larger of its folders, the obb one.
     let obb = child(&t, child(&t, ROOT, "Android"), "obb");
-    assert_eq!(apps[0].node, t.node_ref(child(&t, obb, "com.game")));
+    assert_eq!(apps[0].node, Some(t.node_ref(child(&t, obb, "com.game"))));
+    assert_eq!(apps[0].internal, None);
+    assert_eq!(apps[0].folders, apps[0].size);
     assert_eq!(t.app_breakdown(1, SizeMetric::Apparent).len(), 1);
 }
 

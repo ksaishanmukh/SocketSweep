@@ -6,9 +6,11 @@
 //! happens on a thread that is abandoned when the limit passes; the helper is
 //! then killed on the phone, which ends that shell call too.
 //!
-//! Names and icons are separate runs. Drawing icons has crashed the helper on
-//! some phones (a native crash in the graphics stack), so icons are asked
-//! for a few packages at a time, and a crash costs only that run's icons.
+//! Names, internal storage figures and icons are separate runs. Drawing icons
+//! has crashed the helper on some phones (a native crash in the graphics
+//! stack), so icons are asked for a few packages at a time, and a crash costs
+//! only that run's icons. The figures come from a framework service the phone
+//! may refuse, so they never delay or endanger the names.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -102,6 +104,22 @@ pub fn helper_command(icon_packages: &[String], icon_size: u32) -> String {
         ));
     }
     command
+}
+
+/// The shell command that runs the helper asking for each app's internal
+/// storage. Separate from the names, which must arrive quickly and whatever
+/// the phone thinks of the stats.
+pub fn stats_command() -> String {
+    format!("{} --stats", helper_command(&[], 0))
+}
+
+/// Every installed app with its internal storage, where the phone gives it.
+pub fn list_stats(
+    transport: &Arc<dyn Transport>,
+    serial: &str,
+    options: &HelperOptions,
+) -> Result<Vec<AppInfo>, HelperError> {
+    run(transport, serial, stats_command(), options.timeout)
 }
 
 /// Every installed app's package and label.
