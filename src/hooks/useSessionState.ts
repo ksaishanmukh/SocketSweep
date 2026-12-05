@@ -10,6 +10,7 @@ export function useSessionState() {
   const [scanInfo, setScanInfo] = useState<ScanInfo | null>(null);
   const [previous, setPrevious] = useState<ScanRecord | null>(null);
   const [model, setModel] = useState<string | null>(null);
+  const [serial, setSerial] = useState<string | null>(null);
   const [rootPath, setRootPath] = useState<string | null>(null);
   const [copyDestination, setCopyDestination] = useState<string | null>(null);
 
@@ -28,6 +29,7 @@ export function useSessionState() {
     setFailure(null);
     setPrevious(null);
     setModel(null);
+    setSerial(null);
     setRootPath(null);
     setCopyDestination(null);
     setPhase("setup");
@@ -40,6 +42,7 @@ export function useSessionState() {
     scanInfo,
     previous,
     model,
+    serial,
     rootPath,
     copyDestination,
     trackingRef,
@@ -49,6 +52,7 @@ export function useSessionState() {
     setScanInfo,
     setPrevious,
     setModel,
+    setSerial,
     setRootPath,
     setCopyDestination,
     returnToSetup,
