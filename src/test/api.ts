@@ -41,6 +41,9 @@ type MockedCommands = { [K in keyof Commands]: Mock<Commands[K]> };
 
 const COMMAND_NAMES: (keyof Commands)[] = [
   "listDevices",
+  "pairDevice",
+  "connectWireless",
+  "wirelessServices",
   "connect",
   "disconnect",
   "startScan",
@@ -133,6 +136,7 @@ export function resetApi() {
 
   // Commands that answer with nothing and are called without being awaited.
   commands.listDevices.mockResolvedValue([]);
+  commands.wirelessServices.mockResolvedValue([]);
   commands.focus.mockResolvedValue(null);
   commands.cancelScan.mockResolvedValue(null);
   commands.cancelCopy.mockResolvedValue(null);

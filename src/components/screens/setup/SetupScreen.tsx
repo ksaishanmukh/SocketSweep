@@ -1,10 +1,14 @@
 import type { Device } from "../../../api";
+import { useState } from "react";
 import { useDevices } from "../../../hooks/useDevices";
 import { BrandIcon } from "../../common/BrandIcon";
 import { Blocked } from "./Blocked";
 import { ConnectingSteps } from "./ConnectingSteps";
-import { DeviceRow, UsbLine } from "./DeviceRow";
+import { DeviceRow, LinkLine } from "./DeviceRow";
 import { NoDeviceSteps } from "./NoDeviceSteps";
+import { WifiPanel } from "./WifiPanel";
+
+const WIFI_PANEL_ID = "wifi-panel";
 
 export function SetupScreen({
   onConnect,
@@ -19,7 +23,8 @@ export function SetupScreen({
   /** The app's own version, shown quietly at the foot. */
   version?: string | null;
 }) {
-  const { devices, problem } = useDevices(loading);
+  const { devices, problem, refresh } = useDevices(loading);
+  const [wifiOpen, setWifiOpen] = useState(false);
   const usable = devices?.filter((d) => d.usable) ?? [];
   const blocked = devices?.find((d) => !d.usable);
 
@@ -40,13 +45,28 @@ export function SetupScreen({
           )}
         </div>
 
+        {!loading && (
+          <>
+            <button
+              type="button"
+              onClick={() => setWifiOpen((open) => !open)}
+              aria-expanded={wifiOpen}
+              aria-controls={WIFI_PANEL_ID}
+              className="mt-4 text-[13px] text-accent hover:underline"
+            >
+              {wifiOpen ? "Hide Wi-Fi setup" : "Connect over Wi-Fi"}
+            </button>
+            {wifiOpen && <WifiPanel id={WIFI_PANEL_ID} onConnected={refresh} />}
+          </>
+        )}
+
         {!loading && problem && (
           <p role="alert" className="mt-4 text-center text-xs text-warn">
             {problem}
           </p>
         )}
         <p className="mt-5 text-xs text-faint text-center">
-          Works over USB. Nothing is installed on your phone. Android 11 or newer.
+          Works over USB or Wi-Fi. Nothing is installed on your phone. Android 11 or newer.
         </p>
         {version && <p className="mt-1 text-xs text-faint text-center">Version {version}</p>}
       </div>
@@ -78,7 +98,7 @@ function Idle({
     return (
       <>
         <DeviceRow model={d.model}>
-          <UsbLine serial={d.serial} />
+          <LinkLine device={d} />
         </DeviceRow>
         <button
           type="button"
@@ -112,7 +132,7 @@ function Picker({
               className="w-full p-3 rounded-xl border border-line hover:border-accent transition-colors"
             >
               <DeviceRow model={d.model}>
-                <UsbLine serial={d.serial} />
+                <LinkLine device={d} />
               </DeviceRow>
             </button>
           </li>
