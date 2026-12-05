@@ -213,8 +213,9 @@ moment the state changes. `pool::Scan` runs it on W worker threads plus a ticker
 SOCKETSWEEP_TOKEN=<64 hex> socketsweep-daemon --socket <abstract-name> [--root <path>] [--threads <n>]
 ```
 
-`--root` (default `/sdcard`) confines every request; `--threads` sets the
-default workers per scan. Logs go to stderr. Exit codes:
+`--root` (default `/sdcard`) confines every request, so it is the volume the
+user chose (section 4, Storage volumes); `--threads` sets the default workers
+per scan. Logs go to stderr. Exit codes:
 0 after `Shutdown`, 1 if the socket cannot be bound, 2 for bad arguments, 3 for
 a missing or malformed token, 4 on a host that is not Linux or Android.
 
@@ -448,6 +449,39 @@ The limit is the phone's storage service (MediaProvider), not the CPU.
   phone says are not installed; only once the helper has answered), the
   folders that reported `DirFailed`, and the change in total size since the
   previous finished scan of the same phone and root, from the history file.
+- **Storage volumes:** the daemon is confined to one root fixed at launch, so
+  which volume to scan is decided before it starts. `listVolumes(serial)`
+  needs no session: it asks the phone's shell (`host-core/volumes`) for
+  `sm list-volumes all`, then `df -k <root>` for each volume, and pushes
+  nothing. Two read-only commands were the least machinery: the daemon does
+  not exist yet at that point, and a daemon request would mean launching one
+  per volume only to ask it for a number.
+  - The internal storage is always listed, as `/sdcard`, even if `sm` cannot be
+    run. It keeps that name (not `/storage/emulated/<user>`) because history is
+    keyed by serial and root, and `/sdcard` is the shell user's own view of its
+    storage, whichever user that is.
+  - `sm` prints `<id> <state> <fsUuid>`. A `public:<major>,<minor>` volume that
+    is `mounted` or `mounted_ro` with a serial is listed at `/storage/<serial>`:
+    major 179 (the MMC driver) is an SD card, 8 (SCSI disks) a USB drive, any
+    other an "External storage <serial>". An `emulated:<major>,<minor>` volume
+    with a UUID is an adopted card. `private` and `emulated;<user>` lines name
+    nothing else to scan. Volumes that are not mounted are skipped, and so is
+    any whose folder `df` cannot see, so the picker never offers a scan that
+    would fail.
+  - `check_root` admits `/sdcard`, `/storage/emulated/<user>` and
+    `/storage/<name>` where the name is `XXXX-XXXX`, a UUID or an NTFS serial:
+    fixed shapes that can sit on the daemon's command line.
+  - The chosen root goes `connect(serial, root)` → `Daemon::start` → `--root`,
+    and the guard's canonical root is that volume: a path on another volume
+    (or `..` out of it) is `OutsideRoot` for scan, delete and copy alike.
+    Switching volume is therefore a reconnect, which the GUI does by
+    disconnecting its tree and calling `connect` with the other root. History
+    is per root, so each volume has its own "since last scan".
+  - The shell user may read a card but be refused writing to it (scoped
+    storage varies by maker). A delete then fails with the phone's own errno
+    and message (`PermissionDenied`, `cannot remove /storage/…: Permission
+denied`), shown per item, and the item stays queued. Nothing retries it a
+    different way.
 - **App helper:** after a scan has started, a thread pushes the bundled
   `socketsweep-helper.dex` to `/data/local/tmp` (once per connection) and runs
   it with `app_process` to list installed apps and their labels. Icons follow
@@ -541,6 +575,17 @@ The limit is the phone's storage service (MediaProvider), not the CPU.
     crash buffer. The phone's logcat is copied to the runner as it is
     written and kept as an artifact.
 
+- **Removable volumes:** the parsing of `sm list-volumes` and `df` is
+  fixture-tested (no card, one card, an adopted card, a USB disk, an `sm` that
+  fails), as are the host flow (list, connect to a card's root, history per
+  root) and the guard (a card's root refuses the internal storage and the
+  other way round). No CI job attaches a card: vold mounts it some seconds
+  after boot, and a second volume would add media indexing to a job that is
+  already sensitive to it. By hand on an emulator, make a card with
+  `mksdcard -l SD 512M sd.img`, start the emulator with `-sdcard sd.img`, wait
+  until `adb shell sm list-volumes all` shows a `public:` line as `mounted`,
+  and the app offers it next to the internal storage.
+
 ## 6. Timing on a device
 
 The real phone is the test bench, so there is no baseline scan mode and no
@@ -588,6 +633,9 @@ tree for CI; `SimFs` covers the scheduler in the property tests.
   Splitting it into chunks is a later option.
 - Hardlinks are counted once per `(dev, ino)` when the link count is above 1.
   Staying on the root's file system handles bind mounts.
+- Whether the shell user can delete on a removable volume is up to the phone
+  (scoped storage on FUSE). Reads work wherever `MANAGE_EXTERNAL_STORAGE` is
+  granted; a refused delete is reported as the phone said it.
 - A dropped wireless adb connection cancels the scan. Resuming it is a later
   feature.
 - A snapshot cache comes later: it would key on the path relative to the root,

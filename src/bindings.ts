@@ -13,9 +13,17 @@ export const commands = {
 	 */
 	listDevices: () => __TAURI_INVOKE<Device[]>("list_devices"),
 	/**
+	 *  The storage a phone offers to scan: its internal storage, then any SD
+	 *  card or USB drive that is mounted, each with its size. Needs no session,
+	 *  only a phone to ask; pass a volume's `root` to `connect`. `serial`
+	 *  defaults to the only usable phone.
+	 */
+	listVolumes: (serial: string | null) => __TAURI_INVOKE<Volume[]>("list_volumes", { serial }),
+	/**
 	 *  Start a session on a phone, replacing any current one: push and start
 	 *  the daemon and complete the handshake. `serial` defaults to the only
-	 *  usable phone, `root` to `/sdcard`.
+	 *  usable phone, `root` to `/sdcard` (the internal storage). The daemon is
+	 *  confined to `root`: nothing outside it can be listed, copied or deleted.
 	 */
 	connect: (serial: string | null, root: string | null) => __TAURI_INVOKE<Connected>("connect", { serial, root }),
 	/**
@@ -784,6 +792,34 @@ export type ViewSort = {
 	key: SortKey,
 	descending: boolean,
 };
+
+/**
+ *  A place on the phone that can be scanned: its internal shared storage or
+ *  a card or drive mounted beside it.
+ */
+export type Volume = {
+	/**
+	 *  What to pass to `connect` to scan it. The internal storage is
+	 *  `/sdcard`, the name the rest of the app already uses for it.
+	 */
+	root: string,
+	/**  For the picker: "Internal storage", "SD card", "USB drive". */
+	label: string,
+	kind: VolumeKind,
+	/**  Bytes on the volume, when the phone would say. */
+	total: number | null,
+	/**  Bytes still free for an app to use, when the phone would say. */
+	free: number | null,
+};
+
+export type VolumeKind = "internal" | "sdCard" | "usb" | 
+/**  An SD card the phone formatted as part of its own storage. */
+"adopted" | 
+/**
+ *  Mounted by the phone as removable, but neither a card nor a USB disk
+ *  by its device number.
+ */
+"external";
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

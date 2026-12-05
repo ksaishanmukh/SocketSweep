@@ -27,6 +27,7 @@ pub fn specta_builder() -> Builder<Wry> {
         .disable_serde_phases()
         .commands(collect_commands![
             commands::list_devices,
+            commands::list_volumes,
             commands::connect,
             commands::disconnect,
             commands::start_scan,

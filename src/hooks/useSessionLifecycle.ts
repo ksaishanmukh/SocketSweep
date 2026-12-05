@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { commands } from "../api";
+import { commands, type Volume } from "../api";
 import type { TreeDeps } from "./sessionTypes";
 import { useConnect } from "./useConnect";
 import { useHostEvents } from "./useHostEvents";
@@ -48,6 +48,18 @@ export function useSessionLifecycle(deps: Deps) {
     commands.cancelScan().catch(fail);
   }, [fail]);
 
+  /**
+   * Scan another volume of the connected phone. The daemon is confined to
+   * the root it was started with, so this is a new connection, not a new scan.
+   */
+  const switchVolume = useCallback(
+    (serial: string, volume: Volume) => {
+      invalidate();
+      return connect(serial, volume);
+    },
+    [invalidate, connect],
+  );
+
   /** The scan root, for jumps that start from the top. */
   const rootNode = useCallback(() => trackingRef.current.root, [trackingRef]);
 
@@ -58,9 +70,11 @@ export function useSessionLifecycle(deps: Deps) {
     scanInfo: state.scanInfo,
     previous: state.previous,
     model: state.model,
+    serial: state.serial,
     rootPath: state.rootPath,
     copyDestination: state.copyDestination,
     connect,
+    switchVolume,
     disconnect,
     scan,
     cancelScan,

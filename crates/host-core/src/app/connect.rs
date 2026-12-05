@@ -3,13 +3,14 @@
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, Weak};
 
-use socketsweep_gui_contract::{Connected, Device, DeviceState, ErrorCode};
+use socketsweep_gui_contract::{Connected, Device, DeviceState, ErrorCode, Volume};
 use socketsweep_transport::{self as transport, Transport, TransportError};
 
 use super::errors::{err, launch_err, transport_err, CmdResult};
 use super::state::{Busy, Conn, Inner};
 use crate::daemon::{check_root, Daemon, DEFAULT_ROOT};
 use crate::lock;
+use crate::volumes;
 
 pub(super) fn list_devices(inner: &Inner) -> CmdResult<Vec<Device>> {
     let devices = inner.transport()?.devices().map_err(transport_err)?;
@@ -29,6 +30,14 @@ pub(super) fn list_devices(inner: &Inner) -> CmdResult<Vec<Device>> {
             serial: d.serial,
         })
         .collect())
+}
+
+/// The storage volumes of a phone, to choose the one `connect` is given. Needs
+/// no connection, and so does not take the busy slot.
+pub(super) fn list_volumes(inner: &Inner, serial: Option<String>) -> CmdResult<Vec<Volume>> {
+    let device = resolve_serial(inner, serial)?;
+    let transport = inner.transport()?;
+    volumes::list_volumes(transport.as_ref(), &device.serial).map_err(transport_err)
 }
 
 pub(super) fn connect(

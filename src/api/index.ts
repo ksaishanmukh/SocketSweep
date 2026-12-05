@@ -64,6 +64,8 @@ export type {
   ViewFilter,
   ViewRequest,
   ViewSort,
+  Volume,
+  VolumeKind,
 } from "../bindings";
 
 import type { CommandError, ErrorCode } from "../bindings";

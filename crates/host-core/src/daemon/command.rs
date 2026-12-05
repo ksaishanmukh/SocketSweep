@@ -6,33 +6,41 @@ use socketsweep_wire::{token_to_hex, Token, TOKEN_ENV};
 use super::{LaunchError, DEFAULT_ROOT, DEVICE_BIN, DEVICE_LOG};
 
 /// Accept `root` only if it is a storage root a phone exposes: `/sdcard`,
-/// `/storage/emulated/<user>`, or an SD card at `/storage/XXXX-XXXX`. It goes
-/// on the daemon's command line, so anything else is refused rather than
-/// interpreted.
+/// `/storage/emulated/<user>`, or another volume at `/storage/<name>` (see
+/// [`is_volume_name`]). It goes on the daemon's command line, so anything
+/// else is refused rather than interpreted.
 pub fn check_root(root: &str) -> Result<(), LaunchError> {
     fn is_user_storage(rest: &str) -> bool {
         !rest.is_empty() && rest.len() <= 9 && rest.bytes().all(|b| b.is_ascii_digit())
-    }
-    fn is_sd_card(rest: &str) -> bool {
-        let b = rest.as_bytes();
-        b.len() == 9
-            && b[4] == b'-'
-            && b.iter()
-                .enumerate()
-                .all(|(i, c)| i == 4 || c.is_ascii_hexdigit())
     }
     let ok = root == DEFAULT_ROOT
         || root
             .strip_prefix("/storage/emulated/")
             .is_some_and(is_user_storage)
-        || root.strip_prefix("/storage/").is_some_and(is_sd_card);
+        || root.strip_prefix("/storage/").is_some_and(is_volume_name);
     if ok {
         Ok(())
     } else {
         Err(LaunchError::BadRoot(format!(
-            "Cannot scan {root:?}. Choose /sdcard, /storage/emulated/<user>, or an SD card at /storage/XXXX-XXXX."
+            "Cannot scan {root:?}. Choose /sdcard, /storage/emulated/<user>, or a card or drive at /storage/XXXX-XXXX."
         )))
     }
+}
+
+/// How the phone names a removable volume's folder under `/storage`: the
+/// file system's serial (`1A2B-3C4D`, FAT and exFAT), its UUID (`8-4-4-4-12`
+/// hex digits: ext4, or a card the phone adopted) or an NTFS serial (16 hex
+/// digits). A fixed shape, so it can sit on a command line.
+pub fn is_volume_name(name: &str) -> bool {
+    fn hex_groups(name: &str, sizes: &[usize]) -> bool {
+        let mut groups = name.split('-');
+        sizes.iter().all(|&n| {
+            groups
+                .next()
+                .is_some_and(|g| g.len() == n && g.bytes().all(|b| b.is_ascii_hexdigit()))
+        }) && groups.next().is_none()
+    }
+    hex_groups(name, &[4, 4]) || hex_groups(name, &[8, 4, 4, 4, 12]) || hex_groups(name, &[16])
 }
 
 /// Quote `s` as one word for `sh`.
