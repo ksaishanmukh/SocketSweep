@@ -1,5 +1,6 @@
 package dev.socketsweep;
 
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import java.io.PrintStream;
@@ -10,16 +11,16 @@ import java.util.List;
  *
  * <pre>
  * CLASSPATH=/data/local/tmp/socketsweep-helper.dex app_process / \
- *     dev.socketsweep.Helper apps [--icons pkg1,pkg2] [--icon-size 48]
+ *     dev.socketsweep.Helper apps [--stats] [--icons pkg1,pkg2] [--icon-size 48]
  * </pre>
  *
- * Output is UTF-8, one JSON object per line: {"v":1} first, then one object
+ * Output is UTF-8, one JSON object per line: {"v":2} first, then one object
  * per installed app. Diagnostics go to stderr and any failure exits non-zero,
  * so the host can tell an empty phone from a broken helper.
  */
 public final class Helper {
     /** Bumped together with the Rust parser (socketsweep-wire's apps module). */
-    private static final int FORMAT_VERSION = 1;
+    private static final int FORMAT_VERSION = 2;
 
     private Helper() {}
 
@@ -41,16 +42,19 @@ public final class Helper {
     private static int run(String[] args) throws Exception {
         Options options = Options.parse(args);
         if (options == null) {
-            System.err.println("usage: Helper apps [--icons pkg1,pkg2,...] [--icon-size px]");
+            System.err.println(
+                    "usage: Helper apps [--stats] [--icons pkg1,pkg2,...] [--icon-size px]");
             return 2;
         }
-        PackageManager pm = SystemContext.get().getPackageManager();
+        Context context = SystemContext.get();
+        PackageManager pm = context.getPackageManager();
         List<ApplicationInfo> apps = AppLister.installed(pm);
+        AppStats stats = options.stats ? AppStats.create(context) : null;
 
         PrintStream out = new PrintStream(System.out, false, "UTF-8");
         printLine(out, "{\"v\":" + FORMAT_VERSION + "}");
         for (ApplicationInfo app : apps) {
-            printLine(out, AppLister.line(pm, app, options));
+            printLine(out, AppLister.line(pm, app, options, stats));
         }
         return 0;
     }

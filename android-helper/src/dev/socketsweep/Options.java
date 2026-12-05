@@ -12,6 +12,7 @@ final class Options {
 
     final Set<String> iconPackages = new HashSet<>();
     int iconSize = DEFAULT_ICON_SIZE;
+    boolean stats;
 
     /** Returns null when the arguments are not understood. */
     static Options parse(String[] args) {
@@ -20,7 +21,9 @@ final class Options {
         }
         Options options = new Options();
         for (int i = 1; i < args.length; i++) {
-            if ("--icons".equals(args[i]) && i + 1 < args.length) {
+            if ("--stats".equals(args[i])) {
+                options.stats = true;
+            } else if ("--icons".equals(args[i]) && i + 1 < args.length) {
                 for (String pkg : args[++i].split(",")) {
                     if (!pkg.isEmpty()) {
                         options.iconPackages.add(pkg);
