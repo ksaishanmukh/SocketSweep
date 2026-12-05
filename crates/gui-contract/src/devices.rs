@@ -18,6 +18,8 @@ pub struct Device {
     pub usable: bool,
     /// What to do about a device that cannot be used yet, when the host knows.
     pub hint: Option<String>,
+    /// Reached over Wi-Fi (wireless debugging) rather than a cable.
+    pub wireless: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]

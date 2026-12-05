@@ -6,9 +6,9 @@
 use std::sync::Arc;
 
 use socketsweep_gui_contract::{
-    CommandError, Connected, CopyResult, Crumb, DeletedMany, Device, ErrorCode, NodeRef, Overview,
-    Row, ScanStarted, SearchRequest, SizeMetric, StagedSummary, StagedTotals, TreemapNode, View,
-    ViewRequest,
+    CommandError, ConnectWirelessRequest, Connected, CopyResult, Crumb, DeletedMany, Device,
+    ErrorCode, NodeRef, Overview, PairRequest, Row, ScanStarted, SearchRequest, SizeMetric,
+    StagedSummary, StagedTotals, TreemapNode, View, ViewRequest, WirelessService,
 };
 use socketsweep_host_core::App;
 use tauri::State;
@@ -34,6 +34,41 @@ where
 #[specta::specta]
 pub(crate) async fn list_devices(app: Host<'_>) -> Result<Vec<Device>, CommandError> {
     blocking(app, App::list_devices).await
+}
+
+/// Pair with a phone over Wi-Fi (Android 11 or newer, Developer options >
+/// Wireless debugging > "Pair device with pairing code"): `address` is the
+/// `ip:port` and `code` the six digits on that screen. The code is used for
+/// this call only and is never logged or stored. Pairing does not connect:
+/// call `connectWireless` next with the address of the Wireless debugging
+/// screen, which has a different port. An address or code of the wrong shape
+/// is `invalid`; a wrong code, or a phone that cannot be reached, is `device`.
+#[tauri::command]
+#[specta::specta]
+pub(crate) async fn pair_device(app: Host<'_>, request: PairRequest) -> Result<(), CommandError> {
+    blocking(app, move |a| a.pair_device(request)).await
+}
+
+/// Connect to a phone that has been paired, at the `ip:port` its Wireless
+/// debugging screen shows ("IP address & port"). Afterwards it is in
+/// `listDevices` (with `wireless` set) like any other phone. Connecting to
+/// one that is already connected succeeds.
+#[tauri::command]
+#[specta::specta]
+pub(crate) async fn connect_wireless(
+    app: Host<'_>,
+    request: ConnectWirelessRequest,
+) -> Result<(), CommandError> {
+    blocking(app, move |a| a.connect_wireless(request)).await
+}
+
+/// Phones on the local network that are offering wireless debugging, to
+/// pick from instead of typing an address. Empty when none is found or
+/// adb cannot look; never an error.
+#[tauri::command]
+#[specta::specta]
+pub(crate) async fn wireless_services(app: Host<'_>) -> Result<Vec<WirelessService>, CommandError> {
+    blocking(app, App::wireless_services).await
 }
 
 /// Start a session on a phone, replacing any current one: push and start
