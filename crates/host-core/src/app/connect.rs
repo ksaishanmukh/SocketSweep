@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, Weak};
 
 use socketsweep_gui_contract::{Connected, Device, DeviceState, ErrorCode};
-use socketsweep_transport::{self as transport, Transport, TransportError};
+use socketsweep_transport::{self as transport, is_wireless_serial, Transport, TransportError};
 
 use super::errors::{err, launch_err, transport_err, CmdResult};
 use super::state::{Busy, Conn, Inner};
@@ -17,18 +17,30 @@ pub(super) fn list_devices(inner: &Inner) -> CmdResult<Vec<Device>> {
         .into_iter()
         .map(|d| Device {
             usable: d.usable(),
-            hint: d.hint.clone().or_else(|| match &d.state {
-                transport::DeviceState::Unauthorized => Some(
-                    "Accept the \u{201c}Allow USB debugging\u{201d} prompt on the phone.".into(),
-                ),
-                transport::DeviceState::Offline => Some("Unplug and reconnect the phone.".into()),
-                _ => None,
-            }),
+            hint: d.hint.clone().or_else(|| fix_hint(&d)),
             state: device_state(&d.state),
+            wireless: is_wireless_serial(&d.serial),
             model: d.model,
             serial: d.serial,
         })
         .collect())
+}
+
+/// What to do about a device that is listed but not usable, when the
+/// transport has no advice of its own. A phone that dropped off the Wi-Fi
+/// has no cable to unplug.
+fn fix_hint(device: &transport::Device) -> Option<String> {
+    match &device.state {
+        transport::DeviceState::Unauthorized => Some(
+            "Accept the \u{201c}Allow USB debugging\u{201d} prompt on the phone.".into(),
+        ),
+        transport::DeviceState::Offline if is_wireless_serial(&device.serial) => Some(
+            "Check that the phone is on the same Wi-Fi, then connect it again with Connect over Wi-Fi."
+                .into(),
+        ),
+        transport::DeviceState::Offline => Some("Unplug and reconnect the phone.".into()),
+        _ => None,
+    }
 }
 
 pub(super) fn connect(

@@ -6,3 +6,4 @@ mod phone;
 mod rig;
 mod scenario;
 mod staged;
+mod wireless;

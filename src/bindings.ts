@@ -13,6 +13,29 @@ export const commands = {
 	 */
 	listDevices: () => __TAURI_INVOKE<Device[]>("list_devices"),
 	/**
+	 *  Pair with a phone over Wi-Fi (Android 11 or newer, Developer options >
+	 *  Wireless debugging > "Pair device with pairing code"): `address` is the
+	 *  `ip:port` and `code` the six digits on that screen. The code is used for
+	 *  this call only and is never logged or stored. Pairing does not connect:
+	 *  call `connectWireless` next with the address of the Wireless debugging
+	 *  screen, which has a different port. An address or code of the wrong shape
+	 *  is `invalid`; a wrong code, or a phone that cannot be reached, is `device`.
+	 */
+	pairDevice: (request: PairRequest) => __TAURI_INVOKE<null>("pair_device", { request }),
+	/**
+	 *  Connect to a phone that has been paired, at the `ip:port` its Wireless
+	 *  debugging screen shows ("IP address & port"). Afterwards it is in
+	 *  `listDevices` (with `wireless` set) like any other phone. Connecting to
+	 *  one that is already connected succeeds.
+	 */
+	connectWireless: (request: ConnectWirelessRequest) => __TAURI_INVOKE<null>("connect_wireless", { request }),
+	/**
+	 *  Phones on the local network that are offering wireless debugging, to
+	 *  pick from instead of typing an address. Empty when none is found or
+	 *  adb cannot look; never an error.
+	 */
+	wirelessServices: () => __TAURI_INVOKE<WirelessService[]>("wireless_services"),
+	/**
 	 *  Start a session on a phone, replacing any current one: push and start
 	 *  the daemon and complete the handshake. `serial` defaults to the only
 	 *  usable phone, `root` to `/sdcard`.
@@ -241,6 +264,15 @@ export type CommandError = {
 	message: string,
 };
 
+/**  The arguments of `connectWireless`. */
+export type ConnectWirelessRequest = {
+	/**
+	 *  `ip:port` from the phone's Wireless debugging screen ("IP address &
+	 *  port"), not the pairing screen's.
+	 */
+	address: string,
+};
+
 /**  The answer to `connect`. */
 export type Connected = {
 	serial: string,
@@ -357,6 +389,8 @@ export type Device = {
 	usable: boolean,
 	/**  What to do about a device that cannot be used yet, when the host knows. */
 	hint: string | null,
+	/**  Reached over Wi-Fi (wireless debugging) rather than a cable. */
+	wireless: boolean,
 };
 
 export type DeviceState = "ready" | 
@@ -468,6 +502,14 @@ export type Overview = {
 	unreadable: UnreadableFolder[],
 	/**  Compared with the last finished scan of this phone and root. */
 	sinceLastScan: SinceLastScan | null,
+};
+
+/**  The arguments of `pairDevice`: the pairing screen's address and code. */
+export type PairRequest = {
+	/**  `ip:port` from the phone's "Pair device with pairing code" screen. */
+	address: string,
+	/**  The six digits on that screen. A credential: held only for the call. */
+	code: string,
 };
 
 /**  One file or folder in a list. */
@@ -783,6 +825,14 @@ export type ViewRequest = {
 export type ViewSort = {
 	key: SortKey,
 	descending: boolean,
+};
+
+/**  A phone on the local network offering wireless debugging. */
+export type WirelessService = {
+	/**  The phone's advertised name, e.g. `adb-R5CX1234ABC-AbCdEf`. */
+	name: string,
+	/**  `ip:port` to pass to `connectWireless`. */
+	address: string,
 };
 
 /* Tauri Specta runtime */

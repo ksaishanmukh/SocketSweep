@@ -9,7 +9,7 @@ use socketsweep_gui_contract::{
     ConnectionLost, ErrorCode, NodeId, ScanFinished, ScanOutcome, ScanPhase, ScanRecord, SessionId,
     SkeletonReady,
 };
-use socketsweep_transport::{Transport, TransportError};
+use socketsweep_transport::{is_wireless_serial, Transport, TransportError};
 use socketsweep_wire::ReqId;
 
 use super::apps::AppsCache;
@@ -239,9 +239,17 @@ impl Inner {
         if let Some(scan) = lock(&self.scan).take() {
             scan.focus.stop();
         }
+        let message = if is_wireless_serial(&conn.daemon.serial) {
+            format!(
+                "{}. Check that the phone is still on the same Wi-Fi, then connect it again with Connect over Wi-Fi.",
+                why.trim_end_matches('.')
+            )
+        } else {
+            why
+        };
         self.emit(HostEvent::ConnectionLost(ConnectionLost {
             serial: conn.daemon.serial.clone(),
-            message: why,
+            message,
         }));
         // Best effort, and the phone may be gone: not on the reader thread.
         let Some(transport) = self.built_transport() else {
