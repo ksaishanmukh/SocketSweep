@@ -209,18 +209,22 @@ proptest! {
 }
 
 fn valid_helper_output() -> &'static str {
-    "{\"v\":1}\n\
-     {\"pkg\":\"com.whatsapp\",\"label\":\"WhatsApp\",\"system\":false,\"icon\":\"iVBORw0KGg==\"}\n\
+    "{\"v\":2}\n\
+     {\"pkg\":\"com.whatsapp\",\"label\":\"WhatsApp\",\"system\":false,\"icon\":\"iVBORw0KGg==\",\
+       \"stats\":{\"app\":1,\"data\":2,\"cache\":3}}\n\
      {\"pkg\":\"jp.line\",\"label\":\"ライン \\\"x\\\"\",\"system\":true,\"future\":[1,2]}\n\
      {\"pkg\":\"a.b\",\"label\":\"AB\"}\n"
 }
 
-fn app_fields() -> impl Strategy<Value = (String, String, bool, Option<Vec<u8>>)> {
+type AppFields = (String, String, bool, Option<Vec<u8>>, Option<[u64; 3]>);
+
+fn app_fields() -> impl Strategy<Value = AppFields> {
     (
         "[a-z.]{1,20}",
         any::<String>(),
         any::<bool>(),
         prop::option::of(prop::collection::vec(any::<u8>(), 1..32)),
+        prop::option::of(any::<[u64; 3]>()),
     )
 }
 
@@ -247,25 +251,34 @@ proptest! {
     fn parse_apps_survives_jsonish_garbage(s in "[{}\\[\\]\":,a-z0-9\\\\ \\r\\n]{0,200}") {
         let _ = parse_apps(&s);
         let _ = parse_apps(&format!("{{\"v\":1}}\n{s}"));
+        let stats_line = format!("{{\"pkg\":\"a\",\"label\":\"A\",\"stats\":{s}}}");
+        let _ = parse_apps(&format!("{{\"v\":2}}\n{stats_line}"));
     }
 
     #[test]
     fn parse_apps_round_trips_generated_apps(apps in prop::collection::vec(app_fields(), 0..8)) {
-        let mut out = String::from("{\"v\":1}\n");
-        for (pkg, label, system, icon) in &apps {
+        let mut out = String::from("{\"v\":2}\n");
+        for (pkg, label, system, icon, stats) in &apps {
             let icon = icon
                 .as_ref()
                 .map(|b| base64::engine::general_purpose::STANDARD.encode(b));
-            let line = serde_json::json!({"pkg": pkg, "label": label, "system": system, "icon": icon});
+            let stats = stats.map(|[app, data, cache]| {
+                serde_json::json!({"app": app, "data": data, "cache": cache})
+            });
+            let line = serde_json::json!({
+                "pkg": pkg, "label": label, "system": system, "icon": icon, "stats": stats
+            });
             out.push_str(&format!("{line}\n"));
         }
         let parsed = parse_apps(&out).unwrap();
         prop_assert_eq!(parsed.len(), apps.len());
-        for (p, (pkg, label, system, icon)) in parsed.iter().zip(&apps) {
+        for (p, (pkg, label, system, icon, stats)) in parsed.iter().zip(&apps) {
             prop_assert_eq!(&p.pkg, pkg);
             prop_assert_eq!(&p.label, label);
             prop_assert_eq!(p.system, *system);
             prop_assert_eq!(&p.icon_png, icon);
+            let parsed_stats = p.stats.map(|s| [s.app, s.data, s.cache]);
+            prop_assert_eq!(parsed_stats, *stats);
         }
     }
 }

@@ -5,15 +5,17 @@
 //! it prints. The output is UTF-8, one JSON object per line:
 //!
 //! ```text
-//! {"v":1}
-//! {"pkg":"com.whatsapp","label":"WhatsApp","system":false,"icon":"<base64 png>"}
+//! {"v":2}
+//! {"pkg":"com.whatsapp","label":"WhatsApp","system":false,"stats":{"app":1,"data":2,"cache":3},"icon":"<base64 png>"}
 //! ```
 //!
 //! The first line carries the format version; every later line is one app,
 //! with `icon` present only for packages whose icon was requested and could be
-//! drawn. Unknown fields are ignored, so the helper can add fields without
-//! breaking an older host; anything incompatible must bump
-//! [`HELPER_FORMAT_VERSION`].
+//! drawn, and `stats` (bytes of code, data without cache, and cache) only when
+//! stats were requested and the phone gave them for that package. Unknown
+//! fields are ignored, so the helper can add fields without breaking an older
+//! host; anything incompatible must bump [`HELPER_FORMAT_VERSION`]. Version 1
+//! (the same without `stats`) is still accepted.
 //!
 //! `serde_json` and `base64` are ordinary dependencies of this crate rather
 //! than a feature: the daemon links the crate too, but with LTO it drops code
@@ -25,8 +27,24 @@ use std::fmt;
 use base64::Engine;
 use serde::Deserialize;
 
-/// The `v` the helper prints on its first line, and the only one accepted.
-pub const HELPER_FORMAT_VERSION: u32 = 1;
+/// The `v` the helper prints on its first line.
+pub const HELPER_FORMAT_VERSION: u32 = 2;
+
+/// The oldest `v` still accepted: it differs only by lacking `stats`.
+const OLDEST_FORMAT_VERSION: u32 = 1;
+
+/// What the phone says an app occupies in its own, internal storage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct AppStats {
+    /// The installed code and resources (and, on phones that count it, the
+    /// app's `Android/obb` folder).
+    pub app: u64,
+    /// User data, without the cache. Includes the app's `Android/data` folder
+    /// on shared storage, which the host already sees as folders.
+    pub data: u64,
+    /// Cached data.
+    pub cache: u64,
+}
 
 /// One installed app as reported by the helper.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +59,9 @@ pub struct AppInfo {
     /// requested, it could not be drawn, or its base64 was malformed: a bad
     /// icon costs the icon, not the listing.
     pub icon_png: Option<Vec<u8>>,
+    /// `None` when stats were not requested, the phone refused them for this
+    /// package, or the object was malformed.
+    pub stats: Option<AppStats>,
 }
 
 /// Why helper output could not be used.
@@ -63,7 +84,8 @@ impl fmt::Display for AppsError {
             Self::BadHeader(why) => write!(f, "app helper header is not a version line: {why}"),
             Self::UnsupportedVersion(v) => write!(
                 f,
-                "app helper format version {v} is not supported (expected {HELPER_FORMAT_VERSION})"
+                "app helper format version {v} is not supported \
+                 (expected {OLDEST_FORMAT_VERSION} to {HELPER_FORMAT_VERSION})"
             ),
             Self::BadLine { line, reason } => {
                 write!(f, "app helper line {line} is not an app: {reason}")
@@ -87,6 +109,9 @@ struct Line {
     system: bool,
     #[serde(default)]
     icon: Option<String>,
+    /// Kept as a value so a malformed object costs the stats, not the line.
+    #[serde(default)]
+    stats: Option<serde_json::Value>,
 }
 
 /// Parse the helper's whole stdout.
@@ -104,7 +129,7 @@ pub fn parse_apps(stdout: &str) -> Result<Vec<AppInfo>, AppsError> {
     let (_, first) = lines.next().ok_or(AppsError::Empty)?;
     let header: Header =
         serde_json::from_str(first).map_err(|e| AppsError::BadHeader(e.to_string()))?;
-    if header.v != HELPER_FORMAT_VERSION {
+    if !(OLDEST_FORMAT_VERSION..=HELPER_FORMAT_VERSION).contains(&header.v) {
         return Err(AppsError::UnsupportedVersion(header.v));
     }
 
@@ -119,6 +144,7 @@ pub fn parse_apps(stdout: &str) -> Result<Vec<AppInfo>, AppsError> {
                 label: parsed.label,
                 system: parsed.system,
                 icon_png: parsed.icon.and_then(|b64| decode_icon(&b64)),
+                stats: parsed.stats.and_then(|v| serde_json::from_value(v).ok()),
             })
         })
         .collect()
@@ -140,8 +166,9 @@ mod tests {
     #[test]
     fn parses_golden_output() {
         let out = format!(
-            "{{\"v\":1}}\n\
-             {{\"pkg\":\"com.whatsapp\",\"label\":\"WhatsApp\",\"system\":false,\"icon\":\"{}\"}}\n\
+            "{{\"v\":2}}\n\
+             {{\"pkg\":\"com.whatsapp\",\"label\":\"WhatsApp\",\"system\":false,\
+               \"stats\":{{\"app\":10,\"data\":20,\"cache\":30}},\"icon\":\"{}\"}}\n\
              {{\"pkg\":\"com.android.settings\",\"label\":\"Settings\",\"system\":true}}\n",
             ICON_B64
         );
@@ -154,15 +181,57 @@ mod tests {
                     label: "WhatsApp".into(),
                     system: false,
                     icon_png: Some(ICON_BYTES.to_vec()),
+                    stats: Some(AppStats {
+                        app: 10,
+                        data: 20,
+                        cache: 30
+                    }),
                 },
                 AppInfo {
                     pkg: "com.android.settings".into(),
                     label: "Settings".into(),
                     system: true,
                     icon_png: None,
+                    stats: None,
                 },
             ]
         );
+    }
+
+    #[test]
+    fn version_one_output_still_parses_without_stats() {
+        let out = "{\"v\":1}\n{\"pkg\":\"a.b\",\"label\":\"AB\",\"system\":false}\n";
+        let apps = parse_apps(out).unwrap();
+        assert_eq!(apps[0].stats, None);
+    }
+
+    #[test]
+    fn malformed_stats_drop_only_the_stats() {
+        for bad in [
+            "\"x\"",
+            "{}",
+            "{\"app\":1,\"data\":2}",
+            "{\"app\":-1,\"data\":2,\"cache\":3}",
+            "{\"app\":1.5,\"data\":2,\"cache\":3}",
+            "{\"app\":99999999999999999999999,\"data\":2,\"cache\":3}",
+        ] {
+            let out =
+                format!("{{\"v\":2}}\n{{\"pkg\":\"a.b\",\"label\":\"AB\",\"stats\":{bad}}}\n");
+            let apps = parse_apps(&out).unwrap();
+            assert_eq!(apps[0].pkg, "a.b", "{bad}");
+            assert_eq!(apps[0].stats, None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn stats_may_hold_the_largest_byte_counts() {
+        let max = u64::MAX;
+        let out = format!(
+            "{{\"v\":2}}\n{{\"pkg\":\"a.b\",\"label\":\"AB\",\
+             \"stats\":{{\"app\":{max},\"data\":0,\"cache\":{max}}}}}\n"
+        );
+        let stats = parse_apps(&out).unwrap()[0].stats.unwrap();
+        assert_eq!((stats.app, stats.data, stats.cache), (max, 0, max));
     }
 
     #[test]
@@ -212,8 +281,12 @@ mod tests {
     #[test]
     fn wrong_version_is_refused() {
         assert_eq!(
-            parse_apps("{\"v\":2}\n{\"pkg\":\"a\",\"label\":\"A\"}\n"),
-            Err(AppsError::UnsupportedVersion(2))
+            parse_apps("{\"v\":3}\n{\"pkg\":\"a\",\"label\":\"A\"}\n"),
+            Err(AppsError::UnsupportedVersion(3))
+        );
+        assert_eq!(
+            parse_apps("{\"v\":0}\n"),
+            Err(AppsError::UnsupportedVersion(0))
         );
     }
 
