@@ -31,8 +31,10 @@ cache is warm (see [Benchmarks](#benchmarks)).
 
 - **Overview.** Space by category (video, photos, audio, documents, archives,
   other), the biggest files, space by app with the app's real name and icon,
-  and what changed since the last scan. Leftover folders of uninstalled apps
-  are flagged.
+  and what changed since the last scan. Space by app counts an app's own
+  storage (the app, its data and its cache, which no file listing reaches)
+  as well as its folders on shared storage, and shows the split. Leftover
+  folders of uninstalled apps are flagged.
 - **Explorer.** A sortable list of the current folder with a resizable treemap
   strip above it. Breadcrumbs with back and forward, search within the folder,
   and filters by category, files or folders, and when they last changed.
@@ -70,7 +72,8 @@ cache is warm (see [Benchmarks](#benchmarks)).
    worker goes back to the rest.
 5. **App names and icons come from a tiny helper.** A few Java classes, run with
    `app_process` as the adb shell user, list installed apps with their labels
-   and icons, so `Android/data/com.whatsapp` shows as WhatsApp.
+   and icons, so `Android/data/com.whatsapp` shows as WhatsApp. The same helper
+   reads each app's size, data and cache from the phone's storage statistics.
 6. **Delete and copy.** Delete is staged first: the host keeps the queue and
    works out the sizes you would be left with. Confirming runs it on the phone,
    inside the scanned root, and the scan updates its totals as it goes. Copy-to-desktop gets a file list from the
@@ -168,8 +171,9 @@ it will act on both matter.
   directory is resolved and the final path component is removed as it sits.
 - **Reuses your adb server.** The host talks to an already-running adb server
   instead of restarting it.
-- **The helper only reads.** It lists apps and renders icons for the current
-  user; it changes nothing on the phone.
+- **The helper only reads.** It lists apps, renders icons and reads storage
+  statistics for the current user; it never clears a cache or any data, and
+  changes nothing on the phone.
 
 ## Using the app
 
@@ -189,7 +193,8 @@ Troubleshooting:
   debugging (Security settings)".
 - **Samsung, USB debugging greyed out:** turn off Settings, Security, Auto Blocker.
 - **Apps show as package names:** the app helper could not run (for example on a
-  work profile). Sizes are unaffected.
+  work profile). Sizes are unaffected. If the card only counts folders, the
+  phone did not let the helper read apps' own storage.
 - **Reporting a bug:** open the Activity drawer at the bottom, press
   "Copy diagnostics" and paste the result into the issue. It holds the app
   version, your OS, the phone model, Android API level, daemon build and the
