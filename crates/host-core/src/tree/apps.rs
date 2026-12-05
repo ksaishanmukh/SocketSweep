@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use socketsweep_gui_contract::{AppTag, AppsStatus, Leftover, Leftovers, NodeId, Size, SizeMetric};
 
 use super::{metric, Tree, NONE, ROOT};
-use crate::apps::{is_package_name, AppCatalog};
+use crate::apps::{is_package_name, AppCatalog, AppStorage};
 
 /// The folders under `Android/` that hold per-app folders.
 const AREAS: [&[u8]; 3] = [b"data", b"media", b"obb"];
@@ -20,6 +20,15 @@ impl Tree {
     /// Replace what the tree knows about installed apps.
     pub fn set_apps(&mut self, catalog: AppCatalog) {
         self.apps = catalog;
+    }
+
+    pub fn app_storage(&self) -> &AppStorage {
+        &self.app_storage
+    }
+
+    /// Replace what the tree knows about apps' internal storage.
+    pub fn set_app_storage(&mut self, storage: AppStorage) {
+        self.app_storage = storage;
     }
 
     /// Record icons for `packages`.

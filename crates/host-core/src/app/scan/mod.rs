@@ -119,6 +119,7 @@ fn new_scan(inner: &Inner, conn: &Conn, req: ReqId, root: &str, resolved: &[u8])
     let client = conn.daemon.client.clone();
     let mut tree = Tree::new(session, resolved, root);
     tree.set_apps(apps::initial_catalog(inner, conn));
+    tree.set_app_storage(apps::initial_storage(inner));
     let previous = inner
         .history
         .as_ref()
