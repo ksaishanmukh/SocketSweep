@@ -19,6 +19,7 @@ pub mod diagnostics;
 pub mod focus;
 pub mod history;
 pub mod tree;
+pub mod volumes;
 
 #[cfg(test)]
 mod testkit;
