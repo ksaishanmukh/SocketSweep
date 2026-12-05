@@ -15,6 +15,9 @@
 //!   plugs in. With no handler, the tunnel reads end of stream at once, as an
 //!   adb forward to a socket nothing listens on does.
 //!
+//! Wireless debugging is scripted too: [`FakeTransport::accept_pairing`],
+//! [`FakeTransport::offer_wireless`] and [`FakeTransport::add_wireless_service`].
+//!
 //! [`FakeTransport::fail_next`] injects one failure into the next call of a
 //! given kind.
 
@@ -22,6 +25,7 @@ mod pipe;
 mod scripting;
 mod state;
 mod transport;
+mod wireless;
 
 use std::sync::{Mutex, MutexGuard};
 

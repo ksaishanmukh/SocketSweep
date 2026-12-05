@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use socketsweep_transport::{
-    Device, DeviceInfo, Duplex, Output, Result, Transport, TransportError,
+    Device, DeviceInfo, Duplex, Output, Result, Transport, TransportError, WirelessService,
 };
 
 use crate::devices::{parse_device_info, parse_devices_long, DeviceLine};
@@ -129,6 +129,18 @@ impl Transport for AdbTransport {
         stream.set_read_timeout(None)?;
         stream.set_write_timeout(None)?;
         Ok(Box::new(stream))
+    }
+
+    fn pair(&self, address: &str, code: &str) -> Result<()> {
+        self.pair_device(address, code)
+    }
+
+    fn connect_wireless(&self, address: &str) -> Result<()> {
+        self.connect_device(address)
+    }
+
+    fn wireless_services(&self) -> Result<Vec<WirelessService>> {
+        self.mdns_services()
     }
 }
 

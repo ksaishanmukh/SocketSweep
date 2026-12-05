@@ -8,30 +8,14 @@ use std::time::{Duration, Instant};
 
 use socketsweep_transport::{Result, TransportError};
 
-use crate::errors::{host_fail, wire_to_error};
+use crate::errors::host_fail;
 use crate::wire::{read_hex_string, request, WireError};
-use crate::{
-    AdbTransport, CONNECT_DEVICE_TIMEOUT, CONNECT_TIMEOUT, IO_TIMEOUT, START_SERVER_TIMEOUT,
-};
+use crate::{AdbTransport, CONNECT_TIMEOUT, IO_TIMEOUT, START_SERVER_TIMEOUT};
 
 #[cfg(doc)]
 use socketsweep_transport::Transport;
 
 impl AdbTransport {
-    /// `adb connect <addr>`: attach a wireless device (`host:port`). Afterwards
-    /// the device is listed with that address as its serial.
-    pub fn connect_device(&self, addr: &str) -> Result<()> {
-        let mut stream = self.open(CONNECT_DEVICE_TIMEOUT)?;
-        let msg = request(&mut stream, &format!("host:connect:{addr}"))
-            .and_then(|()| read_hex_string(&mut stream))
-            .map_err(|e| wire_to_error(e, &format!("Cannot connect to {addr}")))?;
-        if msg.starts_with("connected to") || msg.starts_with("already connected to") {
-            Ok(())
-        } else {
-            Err(TransportError::Refused(msg.trim().to_string()))
-        }
-    }
-
     /// A host request answered by one length-prefixed string.
     pub(super) fn host_query(&self, service: &str) -> Result<String> {
         let mut stream = self.open(IO_TIMEOUT)?;
@@ -55,7 +39,7 @@ impl AdbTransport {
 
     /// A fresh connection to the adb server, starting the bundled one first if
     /// and only if nothing is listening.
-    fn open(&self, timeout: Duration) -> Result<TcpStream> {
+    pub(super) fn open(&self, timeout: Duration) -> Result<TcpStream> {
         let stream = match TcpStream::connect_timeout(&self.server, CONNECT_TIMEOUT) {
             Ok(stream) => stream,
             Err(_) => {

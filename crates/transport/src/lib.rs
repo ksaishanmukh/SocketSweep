@@ -31,8 +31,12 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 mod device;
+mod wireless;
 
 pub use device::{Device, DeviceInfo, DeviceState};
+pub use wireless::{
+    is_wireless_serial, normalise_address, normalise_code, WirelessService, WIRELESS_UNSUPPORTED,
+};
 
 #[cfg(any(test, feature = "fake"))]
 pub mod fake;
@@ -128,6 +132,28 @@ pub trait Transport: Send + Sync {
     /// nothing listens on may succeed and then read end of stream at once,
     /// as an adb forward does; callers find out at the handshake.
     fn open_tunnel(&self, serial: &str, name: &str) -> Result<Box<dyn Duplex>>;
+
+    /// Pair with a phone showing "Pair device with pairing code": `address`
+    /// is the pairing `ip:port` on that screen, `code` its six digits. The
+    /// code is a credential: never log it, keep it only for this call.
+    /// Pairing does not connect; see [`Transport::connect_wireless`].
+    fn pair(&self, _address: &str, _code: &str) -> Result<()> {
+        Err(TransportError::Refused(WIRELESS_UNSUPPORTED.into()))
+    }
+
+    /// Connect to a paired phone at the `ip:port` its Wireless debugging
+    /// screen shows (a different port from pairing). Afterwards the phone is
+    /// listed by [`Transport::devices`]. Already being connected is success.
+    fn connect_wireless(&self, _address: &str) -> Result<()> {
+        Err(TransportError::Refused(WIRELESS_UNSUPPORTED.into()))
+    }
+
+    /// Phones on the network advertising wireless debugging, if the
+    /// transport can discover them. Empty when it cannot: the user then types
+    /// the address.
+    fn wireless_services(&self) -> Result<Vec<WirelessService>> {
+        Ok(Vec::new())
+    }
 }
 
 /// What a shell command produced.
