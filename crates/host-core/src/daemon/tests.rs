@@ -14,6 +14,8 @@ fn the_supported_roots_are_accepted() {
         "/storage/emulated/0",
         "/storage/emulated/10",
         "/storage/1A2B-3C4D",
+        "/storage/0123abcd-4567-89ef-0123-456789abcdef",
+        "/storage/0A1B2C3D4E5F6A7B",
     ] {
         assert!(check_root(root).is_ok(), "{root}");
     }
@@ -31,6 +33,9 @@ fn anything_else_is_refused() {
         "/storage/emulated/",
         "/storage/emulated/0/",
         "/storage/1A2B-3C4G",
+        "/storage/1A2B-3C4D/DCIM",
+        "/storage/0123abcd-4567-89ef-0123-456789abcde",
+        "/storage/0123abcd-4567-89ef-0123-456789abcdef-1",
         "/data",
         "/storage/emulated/../../data",
     ] {

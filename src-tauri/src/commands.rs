@@ -8,7 +8,7 @@ use std::sync::Arc;
 use socketsweep_gui_contract::{
     CommandError, ConnectWirelessRequest, Connected, CopyResult, Crumb, DeletedMany, Device,
     ErrorCode, NodeRef, Overview, PairRequest, Row, ScanStarted, SearchRequest, SizeMetric,
-    StagedSummary, StagedTotals, TreemapNode, View, ViewRequest, WirelessService,
+    StagedSummary, StagedTotals, TreemapNode, View, ViewRequest, Volume, WirelessService,
 };
 use socketsweep_host_core::App;
 use tauri::State;
@@ -71,9 +71,23 @@ pub(crate) async fn wireless_services(app: Host<'_>) -> Result<Vec<WirelessServi
     blocking(app, App::wireless_services).await
 }
 
+/// The storage a phone offers to scan: its internal storage, then any SD
+/// card or USB drive that is mounted, each with its size. Needs no session,
+/// only a phone to ask; pass a volume's `root` to `connect`. `serial`
+/// defaults to the only usable phone.
+#[tauri::command]
+#[specta::specta]
+pub(crate) async fn list_volumes(
+    app: Host<'_>,
+    serial: Option<String>,
+) -> Result<Vec<Volume>, CommandError> {
+    blocking(app, move |a| a.list_volumes(serial)).await
+}
+
 /// Start a session on a phone, replacing any current one: push and start
 /// the daemon and complete the handshake. `serial` defaults to the only
-/// usable phone, `root` to `/sdcard`.
+/// usable phone, `root` to `/sdcard` (the internal storage). The daemon is
+/// confined to `root`: nothing outside it can be listed, copied or deleted.
 #[tauri::command]
 #[specta::specta]
 pub(crate) async fn connect(

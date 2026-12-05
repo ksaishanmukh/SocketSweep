@@ -52,6 +52,7 @@ mod nodes;
 mod overview;
 mod queries;
 mod staged;
+mod volumes;
 mod wireless;
 
 pub use actions::{CopyResult, DeleteFailure, DeletedMany};
@@ -73,6 +74,7 @@ pub use queries::{
     AppUsage, Crumb, InternalUsage, Row, SearchRequest, TreemapNode, View, ViewRequest,
 };
 pub use staged::{StagedChanged, StagedItem, StagedSummary, StagedTotals};
+pub use volumes::{Volume, VolumeKind};
 pub use wireless::{ConnectWirelessRequest, PairRequest, WirelessService};
 
 /// Rows per view when `limit` is not given. Enough to fill any screen; the

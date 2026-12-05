@@ -1,7 +1,7 @@
 use super::*;
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 use socketsweep_wire::{ErrCode, Kind};
@@ -116,4 +116,70 @@ fn local_actions_confine_requests_to_the_root() {
     let mut scan_path = scan_root.clone();
     scan_path.extend_from_slice(b"/b");
     assert!(acts.same_entry(&scan_path, &resolved));
+}
+
+/// Two volumes side by side, as `/storage` has them.
+fn volumes() -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let tmp = tempfile::tempdir().unwrap();
+    let card = tmp.path().join("storage/1A2B-3C4D");
+    let internal = tmp.path().join("storage/emulated/0");
+    for volume in [&card, &internal] {
+        fs::create_dir_all(volume.join("DCIM")).unwrap();
+        fs::write(volume.join("DCIM/a.jpg"), b"x").unwrap();
+    }
+    (tmp, card, internal)
+}
+
+#[test]
+fn a_volume_root_confines_requests_to_that_volume() {
+    let (tmp, card, internal) = volumes();
+    let b = |p: PathBuf| path_to_bytes(&p);
+    let acts = LocalActions::new(&card);
+
+    assert!(acts.resolve_scan_root(&b(card.clone())).is_ok());
+    assert!(acts.resolve_delete(&b(card.join("DCIM/a.jpg"))).is_ok());
+    for outside in [
+        internal.clone(),
+        internal.join("DCIM/a.jpg"),
+        // Climbing out of the card and into the other volume.
+        card.join("../../storage/emulated/0/DCIM/a.jpg"),
+        tmp.path().join("storage"),
+    ] {
+        let scan = acts.resolve_scan_root(&b(outside.clone()));
+        assert_eq!(scan.unwrap_err().code, ErrCode::OutsideRoot, "{outside:?}");
+        let delete = acts.resolve_delete(&b(outside.clone()));
+        assert_eq!(
+            delete.unwrap_err().code,
+            ErrCode::OutsideRoot,
+            "{outside:?}"
+        );
+        let copy = acts.resolve_copy(&b(outside.clone()));
+        assert_eq!(copy.unwrap_err().code, ErrCode::OutsideRoot, "{outside:?}");
+    }
+    assert!(internal.join("DCIM/a.jpg").exists());
+
+    // And the other way round: the internal storage's daemon cannot reach the card.
+    let acts = LocalActions::new(&internal);
+    assert_eq!(
+        acts.resolve_delete(&b(card.join("DCIM/a.jpg")))
+            .unwrap_err()
+            .code,
+        ErrCode::OutsideRoot
+    );
+}
+
+#[test]
+fn a_refused_delete_reports_the_phones_own_error() {
+    // The shell user may read a card but be refused writing to it, which
+    // arrives as EACCES from the file system; it is passed on as it came.
+    let e = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    let err = ActionError::io(&e, "remove", Path::new("/storage/1A2B-3C4D/DCIM/a.jpg"));
+
+    assert_eq!(err.code, ErrCode::PermissionDenied);
+    assert_eq!(err.errno, Some(13));
+    assert!(
+        err.message.contains("/storage/1A2B-3C4D/DCIM/a.jpg"),
+        "{}",
+        err.message
+    );
 }

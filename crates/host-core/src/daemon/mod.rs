@@ -23,7 +23,9 @@ use socketsweep_transport::Transport;
 
 use crate::client::{Client, ClientConfig, ClientError};
 
-pub use command::{check_root, launch_command, parse_launch_command, shell_quote, LaunchCommand};
+pub use command::{
+    check_root, is_volume_name, launch_command, parse_launch_command, shell_quote, LaunchCommand,
+};
 pub use lifecycle::tear_down;
 pub use random::{random_session, random_token};
 
