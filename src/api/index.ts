@@ -22,6 +22,7 @@ export type {
   ChangedBucket,
   CommandError,
   Connected,
+  ConnectWirelessRequest,
   ConnectionLost,
   CopyProgress,
   CopyResult,
@@ -39,6 +40,7 @@ export type {
   Measure,
   NodeRef,
   Overview,
+  PairRequest,
   Row,
   ScanFinished,
   ScanOutcome,
@@ -64,6 +66,7 @@ export type {
   ViewFilter,
   ViewRequest,
   ViewSort,
+  WirelessService,
 } from "../bindings";
 
 import type { CommandError, ErrorCode } from "../bindings";

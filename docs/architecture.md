@@ -415,6 +415,30 @@ The limit is the phone's storage service (MediaProvider), not the CPU.
   A file is unknown until its `Stats` arrive. Disk usage is the default display;
   apparent size is a GUI setting.
 
+- **Wi-Fi:** a phone is reached over Wi-Fi through the same adb server, so
+  once it is connected nothing else differs. Three `Transport` calls and three
+  GUI commands get it there. `pair(address, code)` / `pairDevice` sends the
+  server `host:pair:<code>:<ip:port>`, the request `adb pair` sends: the server
+  runs the SPAKE2 and TLS handshake, which is not reimplemented, and answers
+  "Successfully paired to …" or "Failed: …". `connect_wireless(address)` /
+  `connectWireless` sends `host:connect:<ip:port>` (the phone's connect port,
+  not the pairing one); "connected to" and "already connected to" are success.
+  `wireless_services()` / `wirelessServices` sends `host:mdns:services` and
+  keeps the `_adb-tls-connect` entries, so the GUI can offer phones to pick;
+  a server that cannot browse gives an empty list, never an error. The host
+  checks the address (an `ip:port`, nothing else, so no option or host name
+  reaches a request line) and the six-digit code before the transport sees
+  them, and answers `invalid` for a typo. The code is a credential: it is held
+  for one call, redacted from `Debug`, kept out of every error and log line,
+  and never stored. A connected phone is listed under its `ip:port`, or, if
+  the server auto-connected a paired phone it found by mDNS, as
+  `adb-<serial>-<id>._adb-tls-connect._tcp`; `Device.wireless` is true for both.
+  None of this takes the busy slot. A dropped wireless connection ends the
+  session like a lost USB one (the scan is cancelled and the tree discarded);
+  `connection-lost` and an offline device's hint then say to check the Wi-Fi
+  and connect again, not to look at the cable. The server must be platform-tools
+  30 or newer to pair at all, and a server already running (Android Studio's) is
+  used as is, so an older one is reported as too old.
 - **Focus:** opening a folder (by click, breadcrumb, treemap drill-down, or "go
   to" from search) maps it to a `DirId`. A file maps to its parent folder. The
   first change is sent immediately; later changes are combined over 150 ms.
@@ -588,7 +612,8 @@ tree for CI; `SimFs` covers the scheduler in the property tests.
   Splitting it into chunks is a later option.
 - Hardlinks are counted once per `(dev, ino)` when the link count is above 1.
   Staying on the root's file system handles bind mounts.
-- A dropped wireless adb connection cancels the scan. Resuming it is a later
+- A dropped wireless adb connection cancels the scan and the GUI returns to
+  the start screen with a note to reconnect. Resuming the scan is a later
   feature.
 - A snapshot cache comes later: it would key on the path relative to the root,
   plus the directory's `mtime` and `(dev, ino)`.

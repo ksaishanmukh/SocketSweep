@@ -229,6 +229,15 @@ message, a daemon handler) holds for delete and for starting a scan.
 - **Change how the phone is reached.** [`transport-adb`](../crates/transport-adb)
   (device discovery, tunnel) and [`host-core/daemon/`](../crates/host-core/src/daemon)
   (push and start the daemon).
+- **Change connecting over Wi-Fi.** The server requests (`host:pair`,
+  `host:connect`, `host:mdns:services`) and the wording of adb's replies are in
+  [`transport-adb/wireless.rs`](../crates/transport-adb/src/wireless.rs); the
+  input checks shared by both sides in
+  [`transport/wireless.rs`](../crates/transport/src/wireless.rs); the three
+  commands in [`host-core/app/wireless.rs`](../crates/host-core/src/app/wireless.rs);
+  and the GUI in [`screens/setup/`](../src/components/screens/setup)
+  (`WifiPanel`, `PairStep`, `ConnectStep`) with `useWireless`. `FakeTransport`
+  scripts pairing, phones and discovery for tests.
 - **Change app names and icons.** [`host-core/apps/`](../crates/host-core/src/apps)
   (pushing and running the helper, `AppCatalog`), the per-scan thread in
   [`host-core/app/apps.rs`](../crates/host-core/src/app/apps.rs), and the

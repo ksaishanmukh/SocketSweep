@@ -38,6 +38,17 @@
 //! connect to it. The direct service has neither, so it is the only approach
 //! implemented.
 //!
+//! # Wireless debugging
+//!
+//! Once a phone is connected over Wi-Fi it is an ordinary device, listed by
+//! its `ip:port` (or, when the adb server auto-connected a paired phone, by an
+//! `adb-<serial>-<id>._adb-tls-connect._tcp` service name). Getting there is
+//! three more server requests, all in `wireless.rs`: `host:pair:<code>:<addr>`
+//! (the server runs the pairing handshake), `host:connect:<addr>` and
+//! `host:mdns:services` (phones advertising a connect port; empty if the
+//! server cannot browse). Input is validated before it goes into a request
+//! line, and the pairing code appears in no error.
+//!
 //! # Pull
 //!
 //! Uses sync `RCV2` (adb's RECV2), which every adbd from Android 11 (the
@@ -52,6 +63,7 @@ mod errors;
 mod server;
 mod transport;
 mod wire;
+mod wireless;
 
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::path::{Path, PathBuf};
@@ -79,6 +91,10 @@ const PULL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// `host:connect` may wait for a TCP connection to a phone to time out.
 const CONNECT_DEVICE_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Pairing is a TLS handshake with the phone, and the server answers only when
+/// it is over.
+const PAIR_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// How long `adb start-server` may take to bring a fresh server up.
 const START_SERVER_TIMEOUT: Duration = Duration::from_secs(20);

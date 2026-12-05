@@ -7,7 +7,10 @@ use std::sync::Mutex;
 
 use super::state::{DeviceSlot, FakeState};
 use super::{lock, pipe, FakeDevice, FakeFile, FakeOp};
-use crate::{Device, DeviceInfo, DeviceState, Duplex, Output, Result, Transport, TransportError};
+use crate::{
+    Device, DeviceInfo, DeviceState, Duplex, Output, Result, Transport, TransportError,
+    WirelessService,
+};
 
 /// An in-memory [`Transport`]. See the [module documentation](super).
 ///
@@ -15,7 +18,7 @@ use crate::{Device, DeviceInfo, DeviceState, Duplex, Output, Result, Transport, 
 /// added: that is a mistake in the test, not a condition under test.
 #[derive(Default)]
 pub struct FakeTransport {
-    state: Mutex<FakeState>,
+    pub(super) state: Mutex<FakeState>,
 }
 
 impl FakeTransport {
@@ -188,5 +191,49 @@ impl Transport for FakeTransport {
             None => drop(far),
         }
         Ok(Box::new(near))
+    }
+
+    fn pair(&self, address: &str, code: &str) -> Result<()> {
+        let mut state = lock(&self.state);
+        state.take_fault(FakeOp::Pair)?;
+        state.wireless.pair_log.push(address.into());
+        let known = state
+            .wireless
+            .pairings
+            .iter()
+            .any(|(a, c)| a == address && c == code);
+        if known {
+            Ok(())
+        } else {
+            Err(TransportError::Refused(
+                "Pairing failed: wrong pairing code, or the connection dropped.".into(),
+            ))
+        }
+    }
+
+    fn connect_wireless(&self, address: &str) -> Result<()> {
+        let mut state = lock(&self.state);
+        state.take_fault(FakeOp::ConnectWireless)?;
+        let phone = state
+            .wireless
+            .phones
+            .iter()
+            .find(|(a, _)| a == address)
+            .map(|(_, p)| p.clone())
+            .ok_or_else(|| TransportError::Refused(format!("Could not connect to {address}.")))?;
+        if state.slot(address).is_none() {
+            drop(state);
+            self.add_device(FakeDevice {
+                serial: address.into(),
+                ..phone
+            });
+        }
+        Ok(())
+    }
+
+    fn wireless_services(&self) -> Result<Vec<WirelessService>> {
+        let mut state = lock(&self.state);
+        state.take_fault(FakeOp::WirelessServices)?;
+        Ok(state.wireless.services.clone())
     }
 }

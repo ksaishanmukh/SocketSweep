@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { commands, errorMessage, type Device } from "../api";
 
 /** Fast enough that plugging in feels instant, slow enough to be free. */
@@ -12,6 +12,10 @@ const DEVICE_POLL_MS = 2000;
 export function useDevices(paused: boolean) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+
+  const [tick, setTick] = useState(0);
+  // Look again at once, e.g. after a phone was connected over Wi-Fi.
+  const refresh = useCallback(() => setTick((n) => n + 1), []);
 
   // Poll while idle so plugging a phone in is noticed without a manual refresh.
   // The cancelled flag matters: a poll in flight when this screen unmounts (the
@@ -43,7 +47,7 @@ export function useDevices(paused: boolean) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [paused]);
+  }, [paused, tick]);
 
-  return { devices, problem };
+  return { devices, problem, refresh };
 }
