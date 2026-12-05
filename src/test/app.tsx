@@ -58,7 +58,7 @@ export async function renderBrowsing({
 } = {}) {
   const user = userEvent.setup();
   commands.listDevices.mockResolvedValue([
-    { serial: "s", model: "Pixel", state: "ready", usable: true, hint: null },
+    { serial: "s", model: "Pixel", state: "ready", usable: true, hint: null, wireless: false },
   ]);
   commands.connect.mockResolvedValue(connected());
   commands.startScan.mockResolvedValue(started());
