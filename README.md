@@ -181,12 +181,30 @@ it will act on both matter.
    browse folders, sort, filter and search. Tick items to copy them to your
    computer, or to queue them for deletion and review the queue before confirming.
 
+No cable? On Android 11 or newer, click **Connect over Wi-Fi** under the phone card
+(the phone and the computer need to be on the same Wi-Fi):
+
+1. On the phone, open Developer options, Wireless debugging, and turn it on. Tap
+   **Pair device with pairing code**, then type the IP address & port and the
+   6-digit code it shows into SocketSweep and click **Pair**. You do this once per
+   computer.
+2. Back on the Wireless debugging screen, its own **IP address & port** is a different
+   port. Pick the phone from the list SocketSweep found, or type that address, and
+   click **Connect**. The phone then appears as a Wi-Fi phone; click **Scan this phone**.
+
+If the connection drops mid-scan, the scan stops; use Connect over Wi-Fi again
+(pairing is not needed a second time).
+
 Troubleshooting:
 
 - **0 files or missing folders on Android 11+:** scoped storage restricts access.
   SocketSweep tries `adb shell appops set com.android.shell MANAGE_EXTERNAL_STORAGE allow`
   itself. Some phone makers need an extra toggle, for example Xiaomi's "USB
   debugging (Security settings)".
+- **Wi-Fi pairing says the code was not accepted:** the code is new each time the
+  phone's pairing screen opens, and the address must be that screen's, not the one
+  on the main Wireless debugging screen. If it says adb is too old, close Android
+  Studio or other tools that run their own adb, and try again.
 - **Samsung, USB debugging greyed out:** turn off Settings, Security, Auto Blocker.
 - **Apps show as package names:** the app helper could not run (for example on a
   work profile). Sizes are unaffected.
