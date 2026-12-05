@@ -48,6 +48,10 @@ cache is warm (see [Benchmarks](#benchmarks)).
 - **Live from the first moment.** The folder tree appears almost at once and
   sizes fill in as the scan runs, with the folder you are looking at scanned
   first.
+- **SD cards and other storage.** When the phone has an SD card or a USB drive
+  mounted, pick which storage to scan, with how much is free on each. The
+  choice is remembered per phone and can be switched from the header. The
+  scan, copy and delete of a session stay inside the storage it was started for.
 - **Calm, readable theme** that follows your system's light or dark setting.
 
 ## How it works
@@ -180,6 +184,10 @@ it will act on both matter.
 3. Click **Scan this phone**. Start from the Overview, or open the Explorer to
    browse folders, sort, filter and search. Tick items to copy them to your
    computer, or to queue them for deletion and review the queue before confirming.
+   If the phone has an SD card or a USB drive, a **Storage to scan** choice
+   appears under the phone; the internal storage is the default. The header
+   shows which storage is open and lets you switch (this reconnects and
+   rescans).
 
 Troubleshooting:
 
