@@ -218,3 +218,19 @@ describe("WifiPanel, connecting", () => {
     expect(screen.queryByText(/^Paired with/)).toBeNull();
   });
 });
+
+describe("WifiPanel, opening", () => {
+  it("survives a scrollIntoView that returns a promise, as Chromium's smooth one does", () => {
+    const original = Element.prototype.scrollIntoView;
+    const scroll = vi.fn(() => Promise.resolve());
+    Element.prototype.scrollIntoView = scroll as unknown as typeof original;
+    try {
+      const { unmount } = render(<WifiPanel id="wifi" onConnected={vi.fn()} />);
+      expect(scroll).toHaveBeenCalled();
+      expect(screen.getByRole("region", { name: "Connect over Wi-Fi" })).toBeTruthy();
+      expect(() => unmount()).not.toThrow();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+});
