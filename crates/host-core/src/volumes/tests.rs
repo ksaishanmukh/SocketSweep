@@ -299,3 +299,20 @@ fn df_noise_is_no_size() {
         assert_eq!(parse_df(text), None, "{text:?}");
     }
 }
+
+/// Verbatim from a OnePlus CPH2649 on Android 17 (API 37), read over adb:
+/// `df` reports the FUSE mount above `/sdcard`, not `/sdcard` itself.
+#[test]
+fn a_real_phone_without_a_card_reads_as_internal_storage_only() {
+    let sm = "private mounted null\nemulated;0 mounted null\n";
+    let df = "Filesystem     1K-blocks      Used Available Use% Mounted on\n\
+              /dev/fuse      232295484 204662360  27502052  89% /storage/emulated\n";
+    assert!(parse_volumes(sm).is_empty());
+    assert_eq!(
+        parse_df(df),
+        Some(Space {
+            total: 232_295_484 * 1024,
+            free: 27_502_052 * 1024,
+        })
+    );
+}
