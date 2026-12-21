@@ -12,7 +12,11 @@ export function WifiPanel({ id, onConnected }: { id: string; onConnected: () => 
   const [pairedWith, setPairedWith] = useState<string | null>(null);
   const ref = useRef<HTMLElement>(null);
   // Opening it below the card can push it past the window's edge.
-  useEffect(() => ref.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }), []);
+  useEffect(() => {
+    // A block body: smooth scrollIntoView returns a Promise in Chromium, and
+    // an effect may return only its clean-up.
+    void ref.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, []);
 
   return (
     <section
