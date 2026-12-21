@@ -29,8 +29,10 @@ export function SetupScreen({
   const blocked = devices?.find((d) => !d.usable);
 
   return (
-    <div className="flex flex-col items-center justify-center flex-1 px-6 rise-in">
-      <div className="w-full max-w-[420px] flex flex-col items-center">
+    // Scrolls when taller than the window (the Wi-Fi panel can make it so);
+    // auto margins centre it otherwise without clipping its top.
+    <div className="flex-1 min-h-0 overflow-y-auto px-6 rise-in flex flex-col">
+      <div className="w-full max-w-[420px] mx-auto my-auto py-10 flex flex-col items-center">
         <BrandIcon size={72} />
         <h1 className="mt-5 text-[28px] font-bold tracking-tight text-fg">SocketSweep</h1>
         <p className="mt-1.5 mb-7 text-[15px] text-muted text-center">
