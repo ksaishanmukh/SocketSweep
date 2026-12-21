@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConnectStep } from "./ConnectStep";
 import { PairStep } from "./PairStep";
 
@@ -10,9 +10,13 @@ import { PairStep } from "./PairStep";
 export function WifiPanel({ id, onConnected }: { id: string; onConnected: () => void }) {
   const [step, setStep] = useState<"pair" | "connect">("pair");
   const [pairedWith, setPairedWith] = useState<string | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  // Opening it below the card can push it past the window's edge.
+  useEffect(() => ref.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }), []);
 
   return (
     <section
+      ref={ref}
       id={id}
       aria-label="Connect over Wi-Fi"
       className="w-full mt-4 bg-panel border border-line rounded-2xl p-[22px]"
