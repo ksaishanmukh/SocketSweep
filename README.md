@@ -88,20 +88,33 @@ ARM (phones) and x86_64 (the emulator, used for end-to-end tests).
 
 ## Benchmarks
 
-Measured on a OnePlus CPH2649, Android 17 (API 37), scanning all of shared
-storage (`/sdcard`): **110,068 files in 14,041 folders, 83.2 GB**, with the
-default 8 workers. These numbers come from v2.0.0 and the A/B harness of
-`socketsweep-bench` that has since been removed; `socketsweep-bench time`
-(below) now measures the same scans.
+Measured with `socketsweep-bench time` on a OnePlus CPH2649, Android 17
+(API 37), scanning all of shared storage (`/sdcard`): **36,650 files in 7,368
+folders, 76 GiB**, with the default 8 workers, over a USB cable and over
+Wi-Fi (wireless debugging, same network).
 
-| Scan | Whole tree sized | First folder listing |
+| Scan | USB | Wi-Fi |
 |---|---|---|
-| Cold: first scan after a reboot | 4.9 s | 105 ms |
-| Warm: phone's file cache populated | **0.60 s** median, 0.67 s p90 | **45 ms** |
+| Warm: whole tree sized (median of 6) | **0.51 s** (0.48–0.64 s) | **0.61 s** (0.52–0.89 s) |
+| Warm: first folder listing | 47 ms | 47 ms |
+| Cold: whole tree sized, first scan after a reboot | 1.8 s | 3.8 s |
+| Cold: first folder listing | 51 ms | 77 ms |
 
-The cold run is a single measurement after a reboot (108,136 files at the
-time); only a reboot empties the phone's cache without root. The warm rows are
-the median and 90th percentile of 5 runs.
+Warm means the phone's file cache is populated; only a reboot empties it
+without root, so each cold figure is a single run. Cold runs depend on what the
+phone is still doing after booting: the Wi-Fi run started about 40 s after the
+reboot and the USB run about 90 s after, so part of the cold gap is the phone,
+not the link. Over Wi-Fi, a warm scan is about 20% slower; the first listing is
+the same.
+
+Wireless debugging is switched off when the phone restarts, so after a reboot
+turn it back on (Developer options → Wireless debugging) before connecting
+over Wi-Fi again.
+
+### Earlier measurements (v2.0.0)
+
+With 110,068 files in 14,041 folders (83.2 GB) on the same phone over USB, a
+warm scan took 0.60 s (median of 5) and a cold one 4.9 s.
 
 **Focus costs nothing measurable.** Steering workers towards the open folder was
 compared, by that harness, against a plain mode of the engine (no skeleton, no
